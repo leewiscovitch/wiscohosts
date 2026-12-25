@@ -10,11 +10,12 @@ import type { Credential, Host, List, ListError, Store, Via } from "./types.ts";
 export const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
 const PLAIN = 'not a plain name: letters, digits, ".", "_" and "-", starting with a letter or digit, at most 63';
 const PASSWORD = "a password is never written here: use `hostx cred set`";
-// A DNS name, an IPv4 address or an IPv6 one (bracketed or not); never starting with "-", so never an option.
-const ADDRESS = /^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,252})|\[?[0-9A-Fa-f:.]*:[0-9A-Fa-f:.%A-Za-z]*\]?)$/;
-const INSTANCE = /^m?i-[0-9a-f]{8,17}$/;
-const REGION = /^[a-z]{2}(?:-[a-z]+)+-[0-9]+$/;
-const USER = /^[A-Za-z0-9_][A-Za-z0-9._@\\-]{0,63}$/;
+// A DNS name, an IPv4 address or a bare IPv6 one; never starting with "-", so never an option, and no shell
+// character, so it can be put into a relay's command.
+export const ADDRESS = /^(?:[A-Za-z0-9][A-Za-z0-9.-]{0,252}|[0-9A-Fa-f]*:[0-9A-Fa-f:.]*)$/;
+export const INSTANCE = /^m?i-[0-9a-f]{8,17}$/;
+export const REGION = /^[a-z]{2}(?:-[a-z]+)+-[0-9]+$/;
+export const USER = /^[A-Za-z0-9_][A-Za-z0-9._@\\-]{0,63}$/;
 const VIAS: Via[] = ["direct", "ssm", "relay", "ssh-config"];
 const STORES: Store[] = ["keychain", "prompt", "command", "ec2"];
 const REQUIRED: Record<Via, (keyof Host)[]> = {
