@@ -1,0 +1,18 @@
+[credential.domain-admin]
+user = "svc-admin"
+domain = "EXAMPLE"
+
+[credential.db-local]
+user = "dbadmin"
+store = "prompt"
+
+[credential.from-tool]
+user = "deploy"
+store = "command"
+command = "pw-tool get deploy"
+
+[host.web-1]
+group = "web"
+via = "direct"
+address = "web-1.example.test"
+credential = ["domain-admin", "db-local"]

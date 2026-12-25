@@ -5,7 +5,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         node: [22, 24]
     runs-on: ${{ matrix.os }}
     steps:
@@ -18,5 +18,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm test
+      # The keychain's round trip against a real Secret Service: GNOME Keyring in a D-Bus session of its own.
+      # HOSTX_EXPECT_KEYCHAIN turns the test's skip into a failure, so the proof can't pass by being skipped.
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq gnome-keyring libsecret-tools dbus-x11
+          dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null && HOSTX_EXPECT_KEYCHAIN=1 node --test .build/packages/core/src/cred/stores.test.js'
+      - if: runner.os == 'macOS'
+        run: HOSTX_EXPECT_KEYCHAIN=1 node --test .build/packages/core/src/cred/stores.test.js
       - run: pnpm build
       - run: pnpm scan

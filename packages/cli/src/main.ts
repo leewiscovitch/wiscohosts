@@ -1,5 +1,6 @@
 import { check } from "./commands/check.ts";
 import { cp } from "./commands/cp.ts";
+import { cred } from "./commands/cred.ts";
 import { list } from "./commands/list.ts";
 import { sftp } from "./commands/sftp.ts";
 import { ssh } from "./commands/ssh.ts";
@@ -18,6 +19,9 @@ export const HELP = `hostx: one list of hosts, the ways in to them
   hostx cp <src> <dst>                     the system's scp; one side is <host>:<path>
   hostx tunnel <host> <port> [--local <port>]
                                            the host's port on 127.0.0.1 until Ctrl+C
+  hostx cred set <name>                    store a credential's password in the system's keychain
+  hostx cred list                          the credentials: name, user, store, whether one is stored
+  hostx cred rm <name>                     remove a stored password
   hostx --version | help
 
 The list: hosts.toml and hosts.d/*.toml in the config folder (HOSTX_CONFIG_DIR, else ~/.config/hostx, or
@@ -31,6 +35,7 @@ const COMMANDS: Record<string, (args: string[], io: Io) => number | Promise<numb
   sftp,
   cp,
   tunnel,
+  cred,
 };
 
 // The command line; resolves with the exit code. Nothing here exits the process.

@@ -274,3 +274,96 @@ test("tunnel_relay_runs_the_command_per_client", async () => {
   server.close();
   rmSync(dir, { recursive: true, force: true });
 });
+
+// A store in memory and the answers `ask` gives, in order.
+function credIo(answers: string[], entries: Record<string, string> = {}, available = true) {
+  const s = fakeIo("creds");
+  const m = new Map(Object.entries(entries));
+  const asked: string[] = [];
+  s.io.store = {
+    kind: "Test Store",
+    available: async () => available,
+    get: async (n) => m.get(n),
+    set: async (n, v) => void m.set(n, v),
+    remove: async (n) => m.delete(n),
+  };
+  s.io.ask = async (q) => {
+    asked.push(q);
+    const a = answers.shift();
+    if (a === undefined) throw new Error("cred: ask the password: no input");
+    return a;
+  };
+  return { ...s, m, asked };
+}
+
+test("cred_set_stores_after_two_answers", async () => {
+  const s = credIo(["pw 1", "pw 1"]);
+  assert.equal(await run(["cred", "set", "domain-admin"], s.io), 0);
+  assert.deepEqual(s.asked, ["Password of EXAMPLE\\svc-admin (domain-admin): ", "Again: "]);
+  assert.equal(s.m.get("domain-admin"), "pw 1");
+  assert.deepEqual(s.out, ["stored: domain-admin in Test Store"]);
+  assert.ok(!s.out.join("\n").includes("pw 1"));
+});
+
+test("cred_set_refuses_a_mismatch", async () => {
+  const s = credIo(["pw 1", "pw 2"], { "domain-admin": "old" });
+  assert.equal(await run(["cred", "set", "domain-admin"], s.io), 1);
+  assert.deepEqual(s.err, ["hostx: store the password of 'domain-admin': the two didn't match; nothing stored"]);
+  assert.equal(s.m.get("domain-admin"), "old");
+  for (const line of [...s.out, ...s.err]) assert.ok(!line.includes("pw 1") && !line.includes("pw 2"));
+});
+
+test("cred_set_refuses_what_it_cant_keep", async () => {
+  const cases: [string[], string[], boolean, RegExp][] = [
+    [["cred", "set", "db-local"], [], true, /its store is "prompt": nothing is kept for it$/],
+    [["cred", "set", "nobody"], [], true, /no credential 'nobody' \(the credentials: db-local, domain-admin, from-tool\)$/],
+    [["cred", "set", "domain-admin"], ["", ""], true, /it is empty; nothing stored$/],
+    [["cred", "set", "domain-admin"], [], false, /no keychain on this machine \(store = "prompt" .*store = "command"/],
+    [["cred", "set", "domain-admin"], ["only once"], true, /^hostx: ask the password: no input$/],
+  ];
+  for (const [argv, answers, available, line] of cases) {
+    const s = credIo(answers, {}, available);
+    assert.equal(await run(argv, s.io), 1, argv.join(" "));
+    assert.equal(s.err.length, 1);
+    assert.match(s.err[0]!, line);
+    assert.equal(s.m.size, 0);
+  }
+});
+
+test("cred_list_never_prints_a_secret", async () => {
+  const s = credIo([], { "domain-admin": "s3cret-value" });
+  assert.equal(await run(["cred", "list"], s.io), 0);
+  assert.deepEqual(s.out, [
+    "NAME          USER               STORE     STORED",
+    "domain-admin  EXAMPLE\\svc-admin  keychain  yes",
+    "db-local      dbadmin            prompt    -",
+    "from-tool     deploy             command   -",
+  ]);
+  assert.ok(![...s.out, ...s.err].join("\n").includes("s3cret"));
+  assert.equal(s.asked.length, 0);
+});
+
+test("cred_list_without_a_keychain_says_so", async () => {
+  const s = credIo([], {}, false);
+  assert.equal(await run(["cred", "list"], s.io), 0);
+  assert.match(s.out[1]!, /^domain-admin .* keychain {2}-$/);
+  assert.deepEqual(s.err, [`hostx: read the keychain: no keychain on this machine (store = "prompt" asks each time, store = "command" runs a password manager)`]);
+});
+
+test("cred_rm", async () => {
+  const s = credIo([], { "domain-admin": "x", "gone-from-list": "y" });
+  assert.equal(await run(["cred", "rm", "gone-from-list"], s.io), 0);
+  assert.deepEqual(s.out, ["removed: gone-from-list from Test Store"]);
+  assert.equal(await run(["cred", "rm", "gone-from-list"], s.io), 1);
+  assert.deepEqual(s.err, ["hostx: remove the password of 'gone-from-list': none stored"]);
+  assert.equal(await run(["cred", "rm", "-oX"], s.io), 1);
+  assert.match(s.err[1]!, /not a credential's name$/);
+  assert.equal(s.m.has("domain-admin"), true);
+});
+
+test("cred_usage", async () => {
+  for (const argv of [["cred"], ["cred", "show"], ["cred", "set"], ["cred", "list", "x"], ["cred", "rm", "a", "b"]]) {
+    const s = credIo([]);
+    assert.equal(await run(argv, s.io), 2, argv.join(" "));
+  }
+});

@@ -1,6 +1,14 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { configDir, loadList, mergeSshHosts, sshConfigHostNames, type Host, type List } from "../../core/src/index.ts";
+import {
+  configDir,
+  loadList,
+  mergeSshHosts,
+  sshConfigHostNames,
+  type Host,
+  type List,
+  type SecretStore,
+} from "../../core/src/index.ts";
 
 // What every command is given: the IO, and the hosts once the list is read.
 
@@ -13,6 +21,9 @@ export interface Io {
   // Ends a command that stays (tunnel); the command line's Ctrl+C.
   signal?: AbortSignal;
   platform?: NodeJS.Platform;
+  // The secret store (else the system's) and a question asked with no echo (else none can be asked).
+  store?: SecretStore;
+  ask?: (question: string) => Promise<string>;
 }
 
 export const EXIT = { done: 0, failed: 1, usage: 2, list: 3 } as const;
@@ -93,9 +104,9 @@ function distance(a: string, b: string): number {
   return prev[b.length]!;
 }
 
-// A `ways:` error from the library becomes the command's own line.
+// A `ways:` or `cred:` error from the library becomes the command's own line.
 export function fromWays(e: unknown): never {
-  const m = e instanceof Error ? /^ways: ([^:]+): (.*)$/s.exec(e.message) : null;
+  const m = e instanceof Error ? /^(?:ways|cred): ([^:]+): (.*)$/s.exec(e.message) : null;
   if (m) throw new Failure(m[1]!, m[2]!);
   throw e;
 }
