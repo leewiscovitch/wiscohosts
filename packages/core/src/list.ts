@@ -7,7 +7,7 @@ import type { Credential, Host, List, ListError, Store, Via } from "./types.ts";
 // changes an earlier one's: the same name twice is an error naming both files. Every wrong field is an error
 // (no silent fix-ups); a host or credential with an error is left out, and every command stops on errors.
 
-const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
+export const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
 const PLAIN = 'not a plain name: letters, digits, ".", "_" and "-", starting with a letter or digit, at most 63';
 const PASSWORD = "a password is never written here: use `hostx cred set`";
 // A DNS name, an IPv4 address or an IPv6 one (bracketed or not); never starting with "-", so never an option.
@@ -334,4 +334,21 @@ export function loadList(dir: string): List {
     state.list.errors.push({ file: dir, where: "folder", what: `couldn't read it: ${String(e)}` });
   }
   return state.list;
+}
+
+// Adds SSH's own hosts (sshConfigHostNames) as SSH-only hosts in the group `ssh`, unless the list has the name
+// as a host's name or its `ssh_host`. A name the list's rule refuses is left out: SSH's file isn't ours to judge.
+export function mergeSshHosts(list: List, names: string[]): List {
+  const taken = new Set<string>();
+  for (const h of list.hosts) {
+    taken.add(h.name);
+    if (h.ssh_host !== undefined) taken.add(h.ssh_host);
+  }
+  const added: Host[] = [];
+  for (const name of names) {
+    if (taken.has(name) || !NAME.test(name)) continue;
+    taken.add(name);
+    added.push({ name, group: "ssh", via: "ssh-config", ssh_host: name, credentials: [], source: "~/.ssh/config" });
+  }
+  return { ...list, hosts: [...list.hosts, ...added] };
 }

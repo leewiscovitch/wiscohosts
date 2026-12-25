@@ -1,0 +1,4 @@
+Match host web-1 exec "true"
+    User example
+Match all
+Host after-match

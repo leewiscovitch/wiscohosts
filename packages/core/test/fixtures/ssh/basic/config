@@ -1,0 +1,10 @@
+# a comment
+Host web-1
+    HostName web-1.example.test
+host web-2 web-3
+Host=web-4
+Host "web-5"
+Host * !web-6 db-?
+    User example
+Host web-7 *.example.test !web-8
+Host web-2
