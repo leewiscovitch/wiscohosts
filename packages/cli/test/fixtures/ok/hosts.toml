@@ -1,0 +1,24 @@
+[credential.db-local]
+user = "dbadmin"
+store = "prompt"
+
+[host.web-1]
+group = "web"
+via = "direct"
+address = "web-1.example.test"
+ssh_user = "admin"
+ssh_port = 2222
+
+[host.db-1]
+group = "data"
+via = "direct"
+address = "127.0.0.1"
+credential = "db-local"
+rdp = { port = 3389, size = "fit" }
+
+[host.app-1]
+group = "web"
+via = "ssm"
+instance = "i-0123456789abcdef0"
+aws_profile = "example"
+aws_region = "eu-example-1"

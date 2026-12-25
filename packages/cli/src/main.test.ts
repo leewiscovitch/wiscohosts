@@ -1,0 +1,276 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { createServer, connect, type AddressInfo, type Server } from "node:net";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { run, type Io } from "./main.ts";
+import { VERSION } from "./version.ts";
+
+// The tests run from src/ or from the compiled copy in .build/: the package's folder is found by walking up.
+function cliDir(): string {
+  let dir = dirname(fileURLToPath(import.meta.url));
+  for (;;) {
+    const candidate = join(dir, "packages", "cli");
+    if (existsSync(join(candidate, "test", "fixtures"))) return candidate;
+    const up = dirname(dir);
+    if (up === dir) throw new Error("packages/cli not found");
+    dir = up;
+  }
+}
+
+function fixture(name: string): string {
+  return join(cliDir(), "test", "fixtures", name);
+}
+
+interface Seen {
+  out: string[];
+  err: string[];
+  spawned: { argv: string[]; stdio: string }[];
+  io: Io;
+}
+
+// A config folder and a home folder (for ~/.ssh/config); spawn is recorded and answers `code`.
+function fakeIo(site: string, code = 0, signal?: AbortSignal): Seen {
+  const seen: Seen = { out: [], err: [], spawned: [], io: undefined as unknown as Io };
+  const dir = fixture(site);
+  seen.io = {
+    out: (s) => seen.out.push(s),
+    err: (s) => seen.err.push(s),
+    env: { HOSTX_CONFIG_DIR: join(dir, "config-or-here"), HOME: join(dir, "home"), USERPROFILE: join(dir, "home") },
+    spawn: async (argv, stdio) => {
+      seen.spawned.push({ argv, stdio });
+      return code;
+    },
+    signal,
+  };
+  if (existsSync(join(dir, "hosts.toml"))) seen.io.env.HOSTX_CONFIG_DIR = dir;
+  return seen;
+}
+
+test("check_ok_line", async () => {
+  const s = fakeIo("ok");
+  assert.equal(await run(["check"], s.io), 0);
+  assert.deepEqual(s.out, ["ok: 3 hosts in 1 file; 1 more from ~/.ssh/config"]);
+  assert.deepEqual(s.err, []);
+});
+
+test("check_prints_errors_and_exits_3", async () => {
+  const s = fakeIo("bad");
+  assert.equal(await run(["check"], s.io), 3);
+  assert.equal(s.out.length, 0);
+  assert.ok(s.err.length >= 1);
+  for (const line of s.err) assert.match(line, /hosts\.toml: host\.web-1[^:]*: .+$/);
+  assert.ok(s.err.some((l) => l.includes("colour")), s.err.join("\n"));
+});
+
+test("every_command_stops_on_list_errors", async () => {
+  for (const argv of [["list"], ["ssh", "web-1"], ["sftp", "web-1"], ["cp", "web-1:/a", "."], ["tunnel", "web-1", "80"]]) {
+    const s = fakeIo("bad");
+    assert.equal(await run(argv, s.io), 3, argv.join(" "));
+    assert.equal(s.spawned.length, 0);
+    assert.ok(s.err.some((l) => l.includes("colour")));
+  }
+});
+
+test("list_text_columns", async () => {
+  const s = fakeIo("ok");
+  assert.equal(await run(["list"], s.io), 0);
+  assert.equal(s.out.length, 5);
+  assert.match(s.out[0]!, /^NAME\s+GROUP\s+VIA\s+HAS$/);
+  assert.match(s.out[2]!, /^db-1\s+data\s+direct\s+ssh rdp$/);
+});
+
+test("list_json_shape", async () => {
+  const s = fakeIo("ok");
+  assert.equal(await run(["list", "--json", "web"], s.io), 0);
+  const got = JSON.parse(s.out.join("\n"));
+  assert.deepEqual(Object.keys(got), ["hosts"]);
+  assert.deepEqual(got.hosts, [
+    { name: "web-1", group: "web", via: "direct", has: ["ssh"] },
+    { name: "app-1", group: "web", via: "ssm", has: ["ssh"] },
+  ]);
+});
+
+test("list_unknown_group_fails", async () => {
+  const s = fakeIo("ok");
+  assert.equal(await run(["list", "nope"], s.io), 1);
+  assert.deepEqual(s.err, ["hostx: list the hosts: no group 'nope' (the groups: data, ssh, web)"]);
+});
+
+test("ssh_spawns_the_composed_argv", async () => {
+  const s = fakeIo("ok", 7);
+  assert.equal(await run(["ssh", "web-1"], s.io), 7);
+  assert.deepEqual(s.spawned, [{ argv: ["ssh", "-p", "2222", "admin@web-1.example.test"], stdio: "inherit" }]);
+});
+
+test("ssh_to_a_host_of_the_ssh_config", async () => {
+  const s = fakeIo("ok");
+  assert.equal(await run(["ssh", "build-1"], s.io), 0);
+  assert.deepEqual(s.spawned[0]!.argv, ["ssh", "build-1"]);
+});
+
+test("ssh_passes_a_command_after_dashes", async () => {
+  const s = fakeIo("ok");
+  assert.equal(await run(["ssh", "web-1", "--", "uname", "-a"], s.io), 0);
+  assert.deepEqual(s.spawned[0]!.argv, ["ssh", "-p", "2222", "--", "admin@web-1.example.test", "uname", "-a"]);
+  const t = fakeIo("ok");
+  assert.equal(await run(["ssh", "web-1", "uptime"], t.io), 0);
+  assert.deepEqual(t.spawned[0]!.argv, ["ssh", "-p", "2222", "--", "admin@web-1.example.test", "uptime"]);
+});
+
+test("unknown_host_names_the_nearest", async () => {
+  const s = fakeIo("ok");
+  assert.equal(await run(["ssh", "web1"], s.io), 1);
+  assert.deepEqual(s.err, ["hostx: find the host: no host 'web1' (did you mean 'web-1'?)"]);
+  const t = fakeIo("ok");
+  assert.equal(await run(["ssh", "zzzzzz"], t.io), 1);
+  assert.deepEqual(t.err, ["hostx: find the host: no host 'zzzzzz'"]);
+  assert.equal(s.spawned.length + t.spawned.length, 0);
+});
+
+test("sftp_spawns_sftp", async () => {
+  const s = fakeIo("ok");
+  assert.equal(await run(["sftp", "web-1"], s.io), 0);
+  assert.deepEqual(s.spawned, [{ argv: ["sftp", "-P", "2222", "--", "admin@web-1.example.test"], stdio: "inherit" }]);
+  const t = fakeIo("ok");
+  assert.equal(await run(["sftp", "web-1", "extra"], t.io), 2);
+});
+
+test("cp_copies_either_way", async () => {
+  const s = fakeIo("ok");
+  assert.equal(await run(["cp", "web-1:C:/logs/x.log", "./"], s.io), 0);
+  assert.deepEqual(s.spawned[0]!.argv, ["scp", "-P", "2222", "--", "admin@web-1.example.test:C:/logs/x.log", "./"]);
+  const t = fakeIo("ok");
+  assert.equal(await run(["cp", "a.txt", "web-1:/tmp/"], t.io), 0);
+  assert.deepEqual(t.spawned[0]!.argv, ["scp", "-P", "2222", "--", "a.txt", "admin@web-1.example.test:/tmp/"]);
+  // A Windows drive letter is a local path, not a host.
+  const u = fakeIo("ok");
+  assert.equal(await run(["cp", "C:/x.log", "web-1:"], u.io), 0);
+  assert.deepEqual(u.spawned[0]!.argv.slice(-2), ["C:/x.log", "admin@web-1.example.test:"]);
+});
+
+test("cp_needs_exactly_one_remote_side", async () => {
+  for (const argv of [["cp", "a", "b"], ["cp", "web-1:/a", "db-1:/b"], ["cp", "web-1:/a"], ["cp", "a", "b", "c"]]) {
+    const s = fakeIo("ok");
+    assert.equal(await run(argv, s.io), 2, argv.join(" "));
+    assert.equal(s.spawned.length, 0);
+    assert.match(s.err[0]!, /^hostx: /);
+  }
+  const s = fakeIo("ok");
+  assert.equal(await run(["cp", "a", "web1:/b"], s.io), 1);
+  assert.deepEqual(s.err, ["hostx: find the host: no host 'web1' (did you mean 'web-1'?)"]);
+});
+
+test("first_run_without_a_list", async () => {
+  const s = fakeIo("empty");
+  assert.equal(await run(["check"], s.io), 0);
+  assert.equal(s.out[0], "ok: 0 hosts in 0 files; 1 more from ~/.ssh/config");
+  assert.ok(s.out.some((l) => l.includes(join("config-or-here", "hosts.toml"))), s.out.join("\n"));
+  const t = fakeIo("empty");
+  assert.equal(await run(["list"], t.io), 0);
+  assert.ok(t.out.some((l) => /^build-1\s+ssh\s+ssh-config\s+ssh$/.test(l)), t.out.join("\n"));
+  assert.ok(t.out.some((l) => l.includes(join("config-or-here", "hosts.toml"))));
+  const u = fakeIo("empty");
+  assert.equal(await run(["list", "--json"], u.io), 0);
+  assert.equal(JSON.parse(u.out.join("\n")).hosts.length, 1);
+});
+
+test("usage_is_exit_2", async () => {
+  for (const argv of [[], ["nope"], ["ssh"], ["tunnel", "web-1"], ["tunnel", "web-1", "x"], ["list", "--bogus"], ["check", "x"]]) {
+    const s = fakeIo("ok");
+    assert.equal(await run(argv, s.io), 2, argv.join(" "));
+    assert.ok(s.err.length > 0);
+    assert.equal(s.spawned.length, 0);
+  }
+});
+
+test("help_and_version", async () => {
+  const s = fakeIo("ok");
+  assert.equal(await run(["help"], s.io), 0);
+  assert.ok(s.out.join("\n").includes("hostx tunnel <host> <port>"));
+  const t = fakeIo("ok");
+  assert.equal(await run(["--version"], t.io), 0);
+  assert.deepEqual(t.out, [`hostx ${VERSION}`]);
+  const pkg = JSON.parse(readFileSync(join(cliDir(), "package.json"), "utf8"));
+  assert.equal(VERSION, pkg.version);
+});
+
+test("a_missing_program_is_said", async () => {
+  const s = fakeIo("ok");
+  s.io.spawn = async () => {
+    throw Object.assign(new Error("spawn ssh ENOENT"), { code: "ENOENT" });
+  };
+  assert.equal(await run(["ssh", "web-1"], s.io), 1);
+  assert.deepEqual(s.err, ["hostx: run ssh: ssh is not on the PATH"]);
+});
+
+async function echoServer(): Promise<Server> {
+  const server = createServer((c) => c.pipe(c));
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  return server;
+}
+
+// Waits for the tunnel's address line, sends a line through and reads it back.
+async function throughTunnel(s: Seen): Promise<string> {
+  for (let i = 0; i < 200 && s.out.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
+  const m = /^127\.0\.0\.1:(\d+)$/.exec(s.out[0] ?? "");
+  assert.ok(m, `the tunnel's line: ${s.out.join("|")} ${s.err.join("|")}`);
+  const sock = connect(Number(m[1]), "127.0.0.1");
+  sock.write("hello\n");
+  const got = await new Promise<string>((resolve, reject) => {
+    sock.once("data", (d) => resolve(d.toString()));
+    sock.once("error", reject);
+  });
+  sock.destroy();
+  return got;
+}
+
+test("tunnel_tcp_pipes_and_stops_on_abort", async () => {
+  const server = await echoServer();
+  const port = (server.address() as AddressInfo).port;
+  const ac = new AbortController();
+  const s = fakeIo("ok", 0, ac.signal);
+  const done = run(["tunnel", "db-1", String(port)], s.io);
+  assert.equal(await throughTunnel(s), "hello\n");
+  ac.abort();
+  assert.equal(await done, 0);
+  server.close();
+});
+
+test("tunnel_ssm_runs_aws_with_the_local_port", async () => {
+  const s = fakeIo("ok");
+  assert.equal(await run(["tunnel", "app-1", "3389", "--local", "40123"], s.io), 0);
+  assert.deepEqual(s.out, ["127.0.0.1:40123"]);
+  assert.equal(s.spawned.length, 1);
+  assert.ok(s.spawned[0]!.argv.includes("portNumber=3389,localPortNumber=40123"), s.spawned[0]!.argv.join(" "));
+  assert.equal(s.spawned[0]!.argv[0], "aws");
+});
+
+test("tunnel_relay_runs_the_command_per_client", async () => {
+  const server = await echoServer();
+  const port = (server.address() as AddressInfo).port;
+  const dir = mkdtempSync(join(tmpdir(), "hostx-relay-"));
+  const script = join(dir, "relay.cjs");
+  // A relay that is a plain TCP pipe: its stdin and stdout become the connection to {host}:{port}.
+  writeFileSync(
+    script,
+    'const s = require("node:net").connect(Number(process.argv[3]), process.argv[2]);\n' +
+      "process.stdin.pipe(s).pipe(process.stdout);\n",
+  );
+  writeFileSync(
+    join(dir, "hosts.toml"),
+    `[host.relay-1]\ngroup = "web"\nvia = "relay"\naddress = "127.0.0.1"\n` +
+      `relay = ${JSON.stringify(`"${process.execPath}" "${script}" {host} {port}`)}\n`,
+  );
+  const ac = new AbortController();
+  const s = fakeIo("ok", 0, ac.signal);
+  s.io.env.HOSTX_CONFIG_DIR = dir;
+  const done = run(["tunnel", "relay-1", String(port)], s.io);
+  assert.equal(await throughTunnel(s), "hello\n");
+  ac.abort();
+  assert.equal(await done, 0);
+  server.close();
+  rmSync(dir, { recursive: true, force: true });
+});

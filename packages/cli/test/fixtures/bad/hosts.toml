@@ -1,0 +1,3 @@
+[host.web-1]
+via = "direct"
+colour = "blue"
