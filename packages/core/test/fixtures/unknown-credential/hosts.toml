@@ -1,0 +1,4 @@
+[host.web-1]
+via = "direct"
+address = "web-1.example.test"
+credential = "nobody"

@@ -22,6 +22,8 @@ This repository is public. `CLAUDE.md`, if present, imports this file.
 `pnpm install --frozen-lockfile`, `pnpm lint` (types), `pnpm test`, `pnpm build`, `pnpm scan`; all exit 0 before a
 commit. Node runs `.ts` only when it is built with TypeScript support (a distribution's Node may not be), so
 `pnpm compile` (`tsc`, into `.build/`) comes first and the tests and the scan run the compiled files.
+The compiled files resolve packages from the root's `node_modules`, so a package's runtime dependency is also a
+root `devDependency` at the same exact version (`smol-toml`).
 
 ## Layout
 

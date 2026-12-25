@@ -1,0 +1,31 @@
+# The design's example ("The list"), with the credential db-1 names first defined.
+[defaults]                      # per file; a host's own key wins
+via = "ssm"
+aws_profile = "example"
+aws_region = "eu-example-1"
+credential = "domain-admin"
+
+[credential.domain-admin]       # an account, named once; the password is never here
+user = "svc-admin"
+domain = "EXAMPLE"
+store = "keychain"              # keychain | prompt | command | ec2
+
+[credential.db-local]
+user = "dbadmin"
+store = "prompt"
+
+[host.web-1]
+group = "web"
+instance = "i-0123456789abcdef0"   # with via = "ssm"
+ssh_user = "Administrator"
+
+[host.db-1]
+group = "data"
+via = "direct"
+address = "db-1.example.test"
+credential = ["db-local", "domain-admin"]   # several: the first is the default, the others are offered
+rdp = { port = 3389, size = "fit" }
+
+[host.build-1]
+ssh_host = "build-1"            # everything SSH from ~/.ssh/config's entry of that name
+via = "ssh-config"

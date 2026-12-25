@@ -1,0 +1,22 @@
+[host."-oProxyCommand=touch x"]
+via = "direct"
+address = "a.example.test"
+
+[host."../x"]
+via = "direct"
+address = "a.example.test"
+
+[host."a b"]
+via = "direct"
+address = "a.example.test"
+
+[host.web-1]
+via = "direct"
+address = "-oProxyCommand=x"
+
+[host.web-2]
+via = "ssh-config"
+ssh_host = "-F/tmp/x"
+
+[credential."-x"]
+user = "a"

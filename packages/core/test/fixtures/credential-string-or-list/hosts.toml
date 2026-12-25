@@ -1,0 +1,44 @@
+[credential.one]
+user = "one"
+
+[credential.two]
+user = "two"
+domain = "EXAMPLE"
+store = "command"
+command = "pass show example/two"
+
+[credential.three]
+user = "Administrator"
+store = "ec2"
+key_file = "~/keys/example.pem"
+
+[credential.bad-command]
+user = "x"
+store = "command"
+
+[credential.bad-ec2]
+user = "x"
+store = "ec2"
+
+[credential.bad-store]
+user = "x"
+store = "file"
+
+[host.a]
+via = "direct"
+address = "a.example.test"
+credential = "one"
+
+[host.b]
+via = "direct"
+address = "b.example.test"
+credential = ["two", "one", "three"]
+
+[host.c]
+via = "direct"
+address = "c.example.test"
+
+[host.d]
+via = "direct"
+address = "d.example.test"
+credential = 3

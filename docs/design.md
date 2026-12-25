@@ -86,6 +86,10 @@ user = "svc-admin"
 domain = "EXAMPLE"
 store = "keychain"              # keychain | prompt | command | ec2
 
+[credential.db-local]
+user = "dbadmin"
+store = "prompt"
+
 [host.web-1]
 group = "web"
 instance = "i-0123456789abcdef0"   # with via = "ssm"

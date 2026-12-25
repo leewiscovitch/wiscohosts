@@ -1,0 +1,6 @@
+[host.web-1]
+via = "direct"
+address = "other.example.test"
+
+[credential.c]
+user = "a"

@@ -1,0 +1,3 @@
+[host.web-3]
+via = "direct"
+address = "web-3.example.test"

@@ -1,0 +1,11 @@
+[defaults]
+via = "direct"
+group = "web"
+ssh_user = "admin"
+
+[host.web-1]
+address = "web-1.example.test"
+
+[host.web-2]
+address = "web-2.example.test"
+ssh_user = "deploy"

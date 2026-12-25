@@ -1,0 +1,14 @@
+colour = "blue"
+
+[defaults]
+viaa = "direct"
+
+[credential.a]
+user = "a"
+port = 1
+
+[host.web-1]
+via = "direct"
+address = "web-1.example.test"
+adress = "typo.example.test"
+rdp = { port = 3389, scale = 2 }

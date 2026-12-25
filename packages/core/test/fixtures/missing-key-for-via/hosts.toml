@@ -1,0 +1,20 @@
+[host.d]
+via = "direct"
+
+[host.s]
+via = "ssm"
+instance = "i-0123456789abcdef0"
+
+[host.r]
+via = "relay"
+relay = "nc {host}"
+
+[host.c]
+via = "ssh-config"
+
+[host.n]
+address = "n.example.test"
+
+[host.ok]
+via = "relay"
+relay = "proxy-cmd --to {host}:{port}"

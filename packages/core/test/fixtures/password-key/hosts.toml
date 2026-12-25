@@ -1,0 +1,8 @@
+[credential.a]
+user = "a"
+password = "x"
+
+[host.web-1]
+via = "direct"
+address = "web-1.example.test"
+password = "x"
