@@ -98,8 +98,12 @@ the remote shell `cmd`). Keys and clicks were sent in the signed-in user's sessi
 | the width (`$Host.UI.RawUI.WindowSize.Width`; `tput cols` on a Unix shell) | 116; after the side bar closed and the panel grew wider, 158: the resize reaches the far side |
 | the bin icon | the terminal gone; no `ssh.exe` left, no session left on the server |
 
-Still to run: the same by hand on the laptop against a Linux host (the user's own eyes and keyboard, the agent's
-prompt), the plan's last look before T1 is done.
+**By hand on the laptop** (2026-12-26, the same `.vsix`, VS Code quit and started first, against a Linux host over
+the VPN, the agent's prompt answered): "worked fine": the terminal, `hostname`, `sleep 30` and Ctrl+C, `tput cols`
+after widening, the bin icon; read over `ssh` after: no `ssh.exe` of a terminal left, no `Code.exe` running
+`hostx.cjs`.
+
+**Proof 2 is done:** the bundled CLI runs under VS Code's Node as a child; the terminal runs the system's `ssh`.
 
 ## 6. SSM
 
