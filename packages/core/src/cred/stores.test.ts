@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import type { Exec, ExecResult } from "./exec.ts";
 import { storeFor } from "./index.ts";
+import { passwordLine } from "./macos.ts";
 import type { SecretStore } from "./store.ts";
 
 // Each store against a fake of its tool that keeps entries in a Map, reading the request the way the tool would
@@ -30,7 +31,14 @@ function fakeTool(platform: NodeJS.Platform): { exec: Exec; argvs: string[][]; e
     if (platform === "darwin") {
       const s = argv[argv.indexOf("-s") + 1]!;
       if (argv[1] === "default-keychain") return ok('    "/Users/x/Library/Keychains/login.keychain-db"\n');
-      if (argv[1] === "find-generic-password") return entries.has(s) ? ok(`${entries.get(s)}\n`) : { code: 44, stdout: "", stderr: "" };
+      if (argv[1] === "find-generic-password") {
+        if (!entries.has(s)) return { code: 44, stdout: "", stderr: "" };
+        const v = entries.get(s)!;
+        const bytes = Buffer.from(v, "utf8");
+        const printable = bytes.every((b) => b >= 0x20 && b <= 0x7e);
+        const said = printable ? `"${v}"` : `0x${bytes.toString("hex").toUpperCase()}  "escaped"`;
+        return { code: 0, stdout: 'keychain: "x"\n', stderr: `password: ${said}\n` };
+      }
       if (argv[1] === "delete-generic-password") return entries.delete(s) ? ok() : { code: 44, stdout: "", stderr: "" };
       if (argv[1] === "-i") {
         const words = input.trim().split(" ");
@@ -71,6 +79,7 @@ for (const platform of ["linux", "darwin", "win32"] as const) {
     const store = storeFor(platform, tool.exec);
     assert.equal(await store.available(), true);
     await roundTrip(store, "domain-admin", SECRET);
+    await roundTrip(store, "domain-admin", "plain-ascii 1");
     assert.ok(tool.argvs.length >= 8);
     const hex = Buffer.from(SECRET, "utf8").toString("hex");
     for (const argv of tool.argvs) {
@@ -101,6 +110,14 @@ test("linux_without_a_bus_is_not_available", async () => {
   assert.equal(await storeFor("linux", missing).available(), false);
   assert.equal(await storeFor("darwin", missing).available(), false);
   assert.equal(await storeFor("win32", missing).available(), false);
+});
+
+test("macos_password_line_forms", () => {
+  assert.equal(passwordLine('password: "a "quoted" one"\n', "x"), 'a "quoted" one');
+  assert.equal(passwordLine("password: 0x77C3B6  \"w\\303\\266\"\n", "x"), "wö");
+  assert.equal(passwordLine("password: \n", "x"), "");
+  assert.equal(passwordLine('password: "deadbeef"\n', "x"), "deadbeef");
+  assert.throws(() => passwordLine("nothing\n", "x"), /no password line/);
 });
 
 test("macos_set_failure_is_an_error", async () => {

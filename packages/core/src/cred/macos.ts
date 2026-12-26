@@ -11,6 +11,17 @@ function hex(s: string): string {
   return Buffer.from(s, "utf8").toString("hex");
 }
 
+export function passwordLine(stderr: string, name: string): string {
+  const line = stderr.split("\n").find((l) => l.startsWith("password: "));
+  if (line === undefined) throw storeFailure("read", name, "security: no password line in its answer");
+  const value = line.slice("password: ".length);
+  const hexed = /^0x([0-9A-Fa-f]*)(?:\s|$)/.exec(value);
+  if (hexed) return Buffer.from(hexed[1]!, "hex").toString("utf8");
+  if (value === "") return "";
+  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) return value.slice(1, -1);
+  throw storeFailure("read", name, "security: a password line it can't read");
+}
+
 export function macosStore(exec: Exec = realExec): SecretStore {
   return {
     kind: "Keychain",
@@ -22,11 +33,13 @@ export function macosStore(exec: Exec = realExec): SecretStore {
       }
     },
     async get(name) {
-      // -w prints the secret alone; a secret that isn't printable text is printed as hex, which hostx never writes.
-      const r = await exec(["security", "find-generic-password", "-a", "hostx", "-s", entryName(name), "-w"]);
+      // -g says the password on stderr as `password: "<text>"` when every byte is printable ASCII, else as
+      // `password: 0x<HEX>  "<escaped>"`; -w would print either form bare, and a hex-looking password would be
+      // read wrong.
+      const r = await exec(["security", "find-generic-password", "-a", "hostx", "-s", entryName(name), "-g"]);
       if (r.code === NOT_FOUND) return undefined;
       if (r.code !== 0) throw storeFailure("read", name, `security: ${r.stderr.trim() || `exit ${r.code}`}`);
-      return r.stdout.replace(/\n$/, "");
+      return passwordLine(r.stderr, name);
     },
     async set(name, secret) {
       const e = entryName(name);
