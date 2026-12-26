@@ -3,14 +3,12 @@ import { join } from "node:path";
 import {
   awsAvailable,
   AWS_CLI_DOCS,
-  configDir,
-  loadList,
-  mergeSshHosts,
-  sshConfigHostNames,
+  loadSite,
   SSM_PLUGIN_DOCS,
   type Host,
   type List,
   type SecretStore,
+  type Site,
 } from "../../core/src/index.ts";
 
 // What every command is given: the IO, and the hosts once the list is read.
@@ -28,6 +26,8 @@ export interface Io {
   store?: SecretStore;
   ask?: (question: string) => Promise<string>;
 }
+
+export type { Site };
 
 export const EXIT = { done: 0, failed: 1, usage: 2, list: 3 } as const;
 
@@ -48,28 +48,18 @@ export function usage(cause: string): Failure {
   return new Failure("read the command", `${cause} (hostx help)`, EXIT.usage);
 }
 
-export interface Site {
-  dir: string; // the config folder
-  list: List; // the list's hosts and SSH's own, merged
-  listHosts: number; // how many came from the list's files
-  sshHosts: number; // how many came from ~/.ssh/config
-}
-
 export function home(env: NodeJS.ProcessEnv): string {
   return env.HOME || env.USERPROFILE || homedir();
 }
 
 // Reads the list and SSH's names. List errors are printed and end the command with exit 3.
 export function readSite(io: Io): Site {
-  const dir = configDir(io.env, io.platform ?? process.platform);
-  const list = loadList(dir);
-  if (list.errors.length > 0) {
-    for (const e of list.errors) io.err(`${e.file}: ${e.where}: ${e.what}`);
+  const site = loadSite(io.env, io.platform ?? process.platform);
+  if (site.list.errors.length > 0) {
+    for (const e of site.list.errors) io.err(`${e.file}: ${e.where}: ${e.what}`);
     throw new Failure("read the list", "", EXIT.list);
   }
-  const h = home(io.env);
-  const merged = mergeSshHosts(list, sshConfigHostNames(join(h, ".ssh", "config"), h));
-  return { dir, list: merged, listHosts: list.hosts.length, sshHosts: merged.hosts.length - list.hosts.length };
+  return site;
 }
 
 export function noListLine(site: Site): string | undefined {

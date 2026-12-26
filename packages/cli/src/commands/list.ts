@@ -1,9 +1,9 @@
-import type { Host } from "../../../core/src/index.ts";
+import { hostHas, type Host } from "../../../core/src/index.ts";
 import { EXIT, Failure, noListLine, readSite, usage, type Io } from "../context.ts";
 
 // What a host can be opened with; `ssh` always, `rdp` with an rdp table.
 function has(host: Host): string[] {
-  return host.rdp === undefined ? ["ssh"] : ["ssh", "rdp"];
+  return hostHas(host).desktop ? ["ssh", "rdp"] : ["ssh"];
 }
 
 // `hostx list [--json] [group]`: name, group, via and what each host has.

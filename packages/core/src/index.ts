@@ -1,6 +1,8 @@
 export type * from "./types.ts";
 export { loadList, mergeSshHosts } from "./list.ts";
-export { sshConfigHostNames } from "./sshconfig.ts";
+export { sshConfigFiles, sshConfigHostNames } from "./sshconfig.ts";
+export { hostHas, loadSite } from "./site.ts";
+export type { HostHas, Site } from "./site.ts";
 export { configDir } from "./paths.ts";
 export { childEnv } from "./env.ts";
 export * from "./ways.ts";

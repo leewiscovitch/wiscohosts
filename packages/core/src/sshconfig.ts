@@ -17,6 +17,13 @@ export function sshConfigHostNames(file: string, home: string = homedir()): stri
   return [...new Set(names)];
 }
 
+// The config file and every file its `Include`s reached (read or not), for a watcher.
+export function sshConfigFiles(file: string, home: string = homedir()): string[] {
+  const seen = new Set<string>();
+  readConfig(resolve(file), dirname(resolve(file)), home, [], seen, 0);
+  return [...seen];
+}
+
 function readConfig(file: string, base: string, home: string, names: string[], seen: Set<string>, depth: number): void {
   if (seen.has(file) || depth > MAX_DEPTH) return;
   seen.add(file);
