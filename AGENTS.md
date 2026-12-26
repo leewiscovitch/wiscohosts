@@ -25,11 +25,18 @@ commit. Node runs `.ts` only when it is built with TypeScript support (a distrib
 The compiled files resolve packages from the root's `node_modules`, so a package's runtime dependency is also a
 root `devDependency` at the same exact version (`smol-toml`).
 
+The extension: `pnpm --filter hostx build` (dist/), `pnpm --filter hostx package` (the `.vsix` in dist-vsix/),
+`pnpm --filter hostx test:vscode` (its suite inside a real VS Code, downloaded into `.vscode-test/`: the
+manifest's floor and stable; under `xvfb-run -a` on a Linux with no display). What needs no `vscode` import is
+tested by `pnpm test` with the rest. Every child the CLI or the extension starts gets `childEnv(...)`: the
+environment without `ELECTRON_RUN_AS_NODE`.
+
 ## Layout
 
 ```
 packages/core   the library (the list, credentials, ways in, ssh options)
 packages/cli    the `hostx` command
+packages/extension  the VS Code extension (`hostx`): dist/extension.cjs, with the CLI's bundle beside it
 tools/          scan.ts (the values scan) and its tests
 docs/           design.md, the log (docs/log/, one file per entry)
 ```

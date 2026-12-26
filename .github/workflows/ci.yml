@@ -26,3 +26,17 @@ jobs:
           dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null && HOSTX_EXPECT_KEYCHAIN=1 node --test .build/packages/core/src/cred/stores.test.js'
       - run: pnpm build
       - run: pnpm scan
+      # The extension inside a real VS Code (the manifest's floor and stable), once per system (the Node 24 leg:
+      # @vscode/test-electron asks for Node 24.5, though it ran on 22 too). Linux under a virtual display.
+      - if: matrix.node == 24 && runner.os == 'Linux'
+        run: xvfb-run -a pnpm --filter hostx test:vscode
+      - if: matrix.node == 24 && runner.os == 'Windows'
+        run: pnpm --filter hostx test:vscode
+      - if: matrix.node == 24 && runner.os == 'Linux'
+        run: pnpm --filter hostx package
+      - if: matrix.node == 24 && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hostx-vsix
+          path: packages/extension/dist-vsix/*.vsix
+          if-no-files-found: error

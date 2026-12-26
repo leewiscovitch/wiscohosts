@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { childEnv } from "../env.ts";
 
 // How the stores and the `command` store run a program: an argv (never a shell), what goes to its stdin, and its
 // stdout and stderr back as text. A secret only ever travels in `input` or in the result, never in argv.
@@ -21,6 +22,7 @@ export const realExec: Exec = (argv, options = {}) =>
   new Promise((resolve, reject) => {
     const child = spawn(argv[0]!, argv.slice(1), {
       stdio: [options.input === undefined ? "inherit" : "pipe", "pipe", options.stderr ?? "pipe"],
+      env: childEnv(process.env),
       windowsHide: true,
     });
     const out: Buffer[] = [];

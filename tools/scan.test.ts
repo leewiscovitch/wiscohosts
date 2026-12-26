@@ -49,6 +49,7 @@ test("scan_skips_node_modules_and_git", () => {
   const root = folder({
     "node_modules/x/a.txt": "10.1.2.3\n", // scan:ok
     ".git/config": "10.1.2.3\n", // scan:ok
+    "packages/x/.vscode-test/vscode/a.js": "10.1.2.3\n", // scan:ok
   });
   assert.deepEqual(scan(root, builtInPatterns), []);
 });
@@ -59,6 +60,8 @@ test("scan_skips_marked_lines", () => {
 });
 
 test("scan_ignores_the_repository_name", () => {
-  const root = folder({ "a.txt": "wiscohosts\n" });
+  const root = folder({ "a.txt": "wiscohosts\n", "b.json": '"publisher": "leewiscovitch"\n' }); // scan:ok
   assert.deepEqual(scan(root, [/wisco/i]), []); // scan:ok
+  const other = folder({ "a.txt": "wiscoother\n" }); // scan:ok
+  assert.equal(scan(other, [/wisco/i]).length, 1); // scan:ok
 });

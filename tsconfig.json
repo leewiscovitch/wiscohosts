@@ -8,7 +8,15 @@
     "target": "es2023",
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": [
+      "node",
+      "vscode"
+    ],
+    "resolveJsonModule": true
   },
-  "include": ["packages/*/src", "tools"]
+  "include": [
+    "packages/*/src",
+    "packages/extension/test",
+    "tools"
+  ]
 }

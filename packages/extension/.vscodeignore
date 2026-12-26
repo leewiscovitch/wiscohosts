@@ -1,0 +1,6 @@
+**
+!dist/extension.cjs
+!dist/hostx.cjs
+!package.json
+!README.md
+!LICENSE

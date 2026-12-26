@@ -8,9 +8,10 @@ import { fileURLToPath } from "node:url";
 export type Hit = { file: string; line: number; match: string };
 
 const allowed = new Set(["127.0.0.1", "0.0.0.0", "i-0123456789abcdef0"]);
-const skipDirs = new Set(["node_modules", ".git", ".build"]);
+const skipDirs = new Set(["node_modules", ".git", ".build", ".vscode-test"]); // .vscode-test: the VS Codes the extension's tests download
 const marker = "scan:ok";
-const ownName = /wiscohosts/gi;
+// The repository's own name and its owner's (the GitHub owner, the extension's publisher id): public by being here.
+const ownName = /wiscohosts|leewiscovitch/gi;
 
 export const builtInPatterns: RegExp[] = [
   /\b(?:\d{1,3}\.){3}\d{1,3}\b/g,

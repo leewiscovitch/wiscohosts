@@ -37,6 +37,36 @@ which is either `"<text>"` or `0x<hex>`.
 Not run: a Mac by hand (none at hand; CI's runner only); Node itself on the Windows laptop (no Node there; the
 extension runs the CLI with VS Code's Node, which is proof 2's, in 0.2).
 
+## 2. The bundled CLI with VS Code's Node
+
+**The answer, first half (2026-12-26):** yes. VS Code's own program runs the bundle as Node, on Windows, with
+`ELECTRON_RUN_AS_NODE=1`: no Node installed is needed.
+
+Run over `ssh` on a Windows 11 laptop, with a **portable VS Code** of its own (the official zip, 1.151.1, its
+SHA-256 checked against the update service's, unpacked with a `data` folder beside `Code.exe`, so it shares no
+settings or extensions with the user's own VS Code), against 0.1's bundle as installed there (built from
+`a36e462`, before the version was set, so it says `0.0.0`):
+
+| Line (`ELECTRON_RUN_AS_NODE=1`) | Seen |
+|---|---|
+| `Code.exe -p "process.versions.node"` | `24.22.3`, exit 0 |
+| `Code.exe hostx.cjs --version` | `hostx 0.0.0`, exit 0 |
+| `Code.exe hostx.cjs list` | the list (a host of the file and one of `~/.ssh/config`), exit 0 |
+
+`Code.exe` is a Windows program with no console of its own: PowerShell doesn't wait for it when it's started
+bare (the exit code is empty and the output arrives later); `Start-Process -Wait -NoNewWindow` with the output
+redirected does wait. Node's `spawn` waits either way, so the extension is not touched by it.
+
+**The floor:** VS Code 1.101 (May 2025) is the first release on Node 22 (its release notes: "the Electron 35
+update ... comes with Chromium 134.0.6998.205 and Node.js 22.15.1"); 1.100 is on Electron 34 (Node 20). So
+`engines.vscode` is `^1.101.0` and `@types/vscode` is pinned to `1.101.0`. The extension's suite runs in 1.101.0
+and in stable.
+
+**The CLI's children** get the environment without `ELECTRON_RUN_AS_NODE` (`childEnv`), so a password manager or
+any Electron program it starts runs as itself.
+
+Second half (the terminal in VS Code, by hand): below, when run.
+
 ## 6. SSM
 
 **The answer, from a Linux laptop:** every way works against a Windows Server 2022 instance (`t3.small`, the SSM
