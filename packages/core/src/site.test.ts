@@ -17,7 +17,7 @@ function setup(toml: string | undefined, ssh: string | undefined): NodeJS.Proces
 }
 
 test("load_site_merges_ssh_hosts_as_the_cli_did", () => {
-  const env = setup('[host.alpha]\naddress = "10.0.0.1"\n', "Host beta\n  HostName 10.0.0.2\n");
+  const env = setup('[host.alpha]\nvia = "direct"\naddress = "alpha.example"\n', "Host beta\n  HostName beta.example\n");
   const site = loadSite(env, "linux");
   assert.deepEqual(site.list.hosts.map((h) => h.name).sort(), ["alpha", "beta"]);
   assert.equal(site.listHosts, 1);
@@ -26,7 +26,7 @@ test("load_site_merges_ssh_hosts_as_the_cli_did", () => {
 });
 
 test("list_errors_are_returned_not_thrown", () => {
-  const env = setup('[host."bad name"]\naddress = "10.0.0.1"\n', "Host beta\n");
+  const env = setup('[host."bad name"]\nvia = "direct"\naddress = "alpha.example"\n', "Host beta\n");
   const site = loadSite(env, "linux");
   assert.ok(site.list.errors.length > 0);
   assert.deepEqual(site.list.hosts.map((h) => h.name), ["beta"]);
