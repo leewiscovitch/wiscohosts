@@ -105,6 +105,41 @@ after widening, the bin icon; read over `ssh` after: no `ssh.exe` of a terminal 
 
 **Proof 2 is done:** the bundled CLI runs under VS Code's Node as a child; the terminal runs the system's `ssh`.
 
+## 3. SFTP over `ssh -s sftp`'s pipes
+
+**The answer (2026-12-26): yes.** SFTP version 3 over the stdin and stdout of the system's `ssh -o BatchMode=yes
+-s -- <host> sftp` carries everything the files need, against Windows' OpenSSH Server, byte for byte. The client
+is our own (`packages/core/src/sftp/`, no dependency): the plan's call, and nothing seen here asks for a library.
+
+Run from a Linux machine (OpenSSH 10.2p1) against a Windows 11 laptop's OpenSSH Server (`OpenSSH_9.5p2 for
+Windows`, its `sshd.exe`'s product version; `Subsystem sftp sftp-server.exe`), over the house's Wi-Fi, by a
+throwaway spike of about 150 lines (INIT, REALPATH, OPENDIR/READDIR, OPEN/READ/WRITE/CLOSE, STAT, MKDIR, RENAME,
+the extension), in a test folder `C:\tech\hostx-proof` made for it and removed after.
+
+| What | Seen | What the code does because of it |
+|---|---|---|
+| VERSION | `3`, with `posix-rename@openssh.com` 1, `statvfs@openssh.com` 2, `hardlink@openssh.com` 1, `fsync@openssh.com` 1, `lsetstat@openssh.com` 1, `limits@openssh.com` 1, `expand-path@openssh.com` 1, `copy-data` 1, `home-directory` 1 | the extensions are kept (`extensions`); a rename with overwrite uses `posix-rename@openssh.com` |
+| `realpath(".")` | `/C:/Users/<user>`: forward slashes, a slash before the drive | paths go to the server as given; the URI's path is the server's (`/C:/...`) |
+| `realpath("C:/tech")`, `realpath("/C:/tech")` | both `/C:/tech` | the one form is `/C:/...` |
+| a folder's listing | 9 entries in one answer, **no `.` and `..`** (Linux's server sends them); folders `40707`, files `100607` in the permissions (the type bits are right, the rest is made up); `uid`/`gid` 0; the long name `drwx****** 1 - - ...` | `.` and `..` dropped whatever the server; folder and link from the type bits; the long name not read |
+| a name with a space, `#`, `%` and `é` | written, listed and read back as the same UTF-8 | names go as UTF-8 bytes, untouched |
+| 200 MiB of random bytes, up and back | up 6.3 s (32 MiB/s), down 7.1 s (28 MiB/s), the same SHA-256; a 20 MiB run before it 1.0 s each way | pieces of 32 KiB, 16 asked at once |
+| a folder made again, a file opened with `EXCL` that is there, a RENAME onto a file that is there, RMDIR of a full folder | each a plain `SSH_FX_FAILURE` (4), "Failure": no code says "it is there" | a FAILURE on a path that turns out to be there (an `lstat` after) is the kind `exists`; a full folder stays `failure` |
+| `posix-rename@openssh.com` onto a file that is there | `OK`, the target replaced | used for a rename with overwrite |
+| REMOVE of a folder | `SSH_FX_PERMISSION_DENIED` (3) | the files' provider uses RMDIR for a folder (T5) |
+| OPENDIR of a file | `SSH_FX_BAD_MESSAGE` (5) | mapped to `failure` |
+| a path through a missing folder (`hostx-proof/d1/../z.txt`) | written as `hostx-proof/z.txt`: Windows folds the `..` first | nothing: the provider builds paths without `..` (T5) |
+| **a dropped connection**: `ssh` killed (SIGTERM) a quarter into a 200 MiB upload | its stdout ended, every request waiting failed at once (the spike's own pending writes then had nobody waiting for them: an unhandled rejection), `ssh` exited 255, its stderr only the post-quantum warning; on the laptop the file stayed at 52,428,800 bytes (the pieces that had arrived), and no `sftp-server.exe` was left | when the output ends, every request waiting rejects with `connection-lost` and `closed` settles; a transfer waits for all its own pieces before it rejects (no rejection left unhandled); every later call fails at once. The short file is what the plan says a dropped save leaves |
+| ssh's stderr | three `** WARNING` lines about the key exchange on every connection to this server | the message on an end is ssh's last line that is not a `**` banner |
+
+Left on the laptop after: nothing (`C:\tech\hostx-proof` gone, no `sftp-server.exe`, read over ssh).
+
+**In the tests:** `packets.test.ts` (the codec against bytes written out from the draft), `client.test.ts` (a
+small server in memory: 5,000 names in answers of 100, pieces answered in reverse, short answers, cancel, a drop
+in the middle of a write, the status codes, rename with and without the extension, a timeout), `sshd.test.ts`
+(an sshd of the test's own as the test's user: every method and 20 MiB; CI's Ubuntu leg with
+`HOSTX_EXPECT_SSHD=1`, so it can't pass by being skipped).
+
 ## 6. SSM
 
 **The answer, from a Linux laptop:** every way works against a Windows Server 2022 instance (`t3.small`, the SSM

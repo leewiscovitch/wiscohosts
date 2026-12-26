@@ -125,6 +125,17 @@ export function sshCommand(host: Host, opts: { program: "ssh" | "sftp" | "scp"; 
   return { argv };
 }
 
+// The files' connection: the system's ssh running the host's sftp subsystem, its stdin and stdout the protocol.
+// BatchMode: it never asks (an unknown host key or a password is the terminal's to settle, once).
+export function sftpPipe(host: Host): SshInvocation {
+  const op = "build the sftp pipe";
+  const r = route(host, op);
+  const argv: string[] = ["ssh"];
+  if (r.port !== undefined && r.port !== 22) argv.push("-p", String(r.port));
+  argv.push(...r.options, "-o", "BatchMode=yes", "-s", "--", r.destination, "sftp");
+  return { argv };
+}
+
 export function portPlan(host: Host, port: number): PortConn {
   const op = "plan the port";
   if (!isPort(port)) fail(op, "the port is not a port");

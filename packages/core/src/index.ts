@@ -6,3 +6,6 @@ export { childEnv } from "./env.ts";
 export * from "./ways.ts";
 export * from "./cred/index.ts";
 export * from "./aws.ts";
+export { SftpClient, SftpError } from "./sftp/client.ts";
+export type { SftpAttrs, SftpErrorKind, SftpTransport, Transfer } from "./sftp/client.ts";
+export { spawnTransport } from "./sftp/transport.ts";

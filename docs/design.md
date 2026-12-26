@@ -175,8 +175,8 @@ One function in the library, `open(host, port)`, gives a connection to a port of
   the same options.
 - **The files in VS Code:** a file system provider, `hostx://<host>/<path>`. "Open files" adds the host's folder
   to the Explorer (a folder the host's entry names, `files_root`, else the user's home). Behind it one
-  `ssh -s sftp` process per host, kept while in use, and the SFTP protocol spoken over its stdin and stdout by a
-  library. So the agent, `known_hosts`, the proxy command and every SSH setting are OpenSSH's, once. Upload and
+  `ssh -s sftp` process per host, kept while in use, and the SFTP protocol (version 3) spoken over its stdin and
+  stdout by a client of the core's own (no library: proof 3). So the agent, `known_hosts`, the proxy command and every SSH setting are OpenSSH's, once. Upload and
   download are the Explorer's own drag, copy and paste. Large files show progress and can be cancelled.
 - A first connection to an unknown host shows SSH's own fingerprint question in the terminal. The files and the
   desktop never answer it themselves: they say "open a terminal on this host once".
@@ -272,8 +272,8 @@ Each version is usable at work on its own; 0.1 and 0.2 need nothing on a host bu
    PowerShell, or a file protected by DPAPI for the user), macOS (`security`), Linux (`secret-tool`). If Windows'
    has no clean way, the fallback is the DPAPI file, said in the docs.
 2. **The extension running its bundled CLI with VS Code's Node** on Windows, in a terminal and as a child.
-3. **SFTP over `ssh -s sftp`'s pipes** with a library that takes a stream (which one, its licence, its upkeep),
-   against Windows' OpenSSH Server: paths with drive letters, big files, a dropped connection.
+3. **SFTP over `ssh -s sftp`'s pipes** against Windows' OpenSSH Server: paths with drive letters, big files, a
+   dropped connection. (Done 2026-12-26, with a client of the core's own, not a library: `proofs.md` "3".)
 4. **The webview:** WebAssembly under its content policy, a WebSocket to `127.0.0.1`, the keyboard (which chords
    arrive, Shift in scancode mode with a real keyboard), the clipboard, a hidden tab kept alive.
 5. **Kerberos through a KDC proxy** with a domain account, against a test domain.
@@ -305,6 +305,6 @@ proof is the first task of the version that needs it (1, 3, 6 before 0.1 and 0.2
 
 ## Left to the builder
 
-The TOML library; the SFTP library (after proof 3); the bundler; the tree's icons; the settings' names; the exact
+The TOML library; the SFTP client (ours, after proof 3); the bundler; the tree's icons; the settings' names; the exact
 subcommand flags; the `.rdp` file's fields; how the files provider caches a folder's listing.
 

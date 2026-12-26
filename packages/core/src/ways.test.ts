@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { portPlan, relayCommand, sshCommand, ssmSshProxy, withLocalPort } from "./ways.ts";
+import { portPlan, relayCommand, sftpPipe, sshCommand, ssmSshProxy, withLocalPort } from "./ways.ts";
 import type { Host } from "./types.ts";
 
 const base = { group: "web", source: "hosts.toml", credentials: [] };
@@ -125,4 +125,19 @@ test("a_missing_value_throws", () => {
   assert.throws(() => ssmSshProxy({ ...ssm, instance: "i-1; x" }), {
     message: "ways: build the ssm proxy: web-2's instance is not an instance id",
   });
+});
+
+test("sftp_pipe_has_batch_mode_and_the_subsystem", () => {
+  const tail = ["-o", "BatchMode=yes", "-s"];
+  assert.deepEqual(sftpPipe({ ...direct, ssh_user: "admin", ssh_port: 2222 }).argv, [
+    "ssh", "-p", "2222", ...tail, "--", "admin@web-1.example.test", "sftp",
+  ]);
+  assert.deepEqual(sftpPipe(ssm).argv, [
+    "ssh", "-o", `ProxyCommand=${PROXY}`, "-o", "HostKeyAlias=hostx-web-2", ...tail, "--", "web-2", "sftp",
+  ]);
+  assert.deepEqual(sftpPipe(relay).argv, [
+    "ssh", "-o", "ProxyCommand=jump-cmd --to web-3.example.test:22", "-o", "HostKeyAlias=hostx-web-3", ...tail,
+    "--", "web-3", "sftp",
+  ]);
+  assert.deepEqual(sftpPipe(sshConfig).argv, ["ssh", ...tail, "--", "build-1", "sftp"]);
 });

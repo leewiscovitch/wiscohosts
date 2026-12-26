@@ -24,6 +24,13 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -yq gnome-keyring libsecret-tools dbus-x11
           dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null && HOSTX_EXPECT_KEYCHAIN=1 node --test .build/packages/core/src/cred/stores.test.js'
+      # The SFTP client against a real OpenSSH server the test starts as the runner's user. HOSTX_EXPECT_SSHD turns
+      # the test's skip into a failure here.
+      - if: runner.os == 'Linux'
+        run: |
+          test -x /usr/sbin/sshd || { sudo apt-get update -q && sudo apt-get install -yq openssh-server; }
+          sudo mkdir -p /run/sshd
+          HOSTX_EXPECT_SSHD=1 node --test .build/packages/core/src/sftp/sshd.test.js
       - run: pnpm build
       - run: pnpm scan
       # The extension inside a real VS Code (the manifest's floor and stable), once per system (the Node 24 leg:
