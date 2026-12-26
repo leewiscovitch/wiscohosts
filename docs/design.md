@@ -20,7 +20,9 @@ and its terminal, its files and its desktop open, already set up, and the same f
 - Accounts of any kind (a domain's, a local administrator, anything else), named once, used by many hosts, typed
   once and kept in the operating system's own store.
 - A host with no SSH server is made ready by one command, over SSM, that says first what it will change.
-- Windows 11 first (a work laptop and a personal one), Linux too; macOS only as far as it costs nothing.
+- Windows 11 first (a work laptop and a personal one), Linux too; macOS only as far as it costs nothing. Not in CI
+  since 2026-12-26 (the owner: "I will never use/need it"; its runners queued for up to 15 minutes): the
+  macOS keychain code stays as last proved on CI (`docs/proofs.md` "1"), untested after.
 
 ## Non-goals
 

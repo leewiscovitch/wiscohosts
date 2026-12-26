@@ -5,7 +5,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         node: [22, 24]
     runs-on: ${{ matrix.os }}
     steps:
@@ -24,7 +24,5 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -yq gnome-keyring libsecret-tools dbus-x11
           dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null && HOSTX_EXPECT_KEYCHAIN=1 node --test .build/packages/core/src/cred/stores.test.js'
-      - if: runner.os == 'macOS'
-        run: HOSTX_EXPECT_KEYCHAIN=1 node --test .build/packages/core/src/cred/stores.test.js
       - run: pnpm build
       - run: pnpm scan
