@@ -26,7 +26,35 @@
       {
         "command": "hostx.openTerminal",
         "title": "Open terminal",
+        "category": "Hosts",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "hostx.openShell",
+        "title": "Open SSM shell",
         "category": "Hosts"
+      },
+      {
+        "command": "hostx.copySshLine",
+        "title": "Copy hostx ssh line",
+        "category": "Hosts"
+      },
+      {
+        "command": "hostx.connect",
+        "title": "Hosts: connect to..."
+      },
+      {
+        "command": "hostx.editList",
+        "title": "Hosts: edit the list"
+      },
+      {
+        "command": "hostx.checkList",
+        "title": "Hosts: check the list"
+      },
+      {
+        "command": "hostx.refresh",
+        "title": "Hosts: read the list again",
+        "icon": "$(refresh)"
       },
       {
         "command": "hostx.version",
@@ -39,6 +67,66 @@
         {
           "command": "hostx.version",
           "when": "false"
+        },
+        {
+          "command": "hostx.openShell",
+          "when": "false"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "hostx.openTerminal",
+          "when": "viewItem =~ /^host/",
+          "group": "inline@1"
+        },
+        {
+          "command": "hostx.openTerminal",
+          "when": "viewItem =~ /^host/",
+          "group": "1_open@1"
+        },
+        {
+          "command": "hostx.openShell",
+          "when": "viewItem =~ /^host.*ssm/",
+          "group": "1_open@2"
+        },
+        {
+          "command": "hostx.copySshLine",
+          "when": "viewItem =~ /^host/",
+          "group": "2_copy@1"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "hostx.refresh",
+          "when": "view == hostx.hosts",
+          "group": "navigation@1"
+        },
+        {
+          "command": "hostx.editList",
+          "when": "view == hostx.hosts",
+          "group": "1_list@1"
+        },
+        {
+          "command": "hostx.checkList",
+          "when": "view == hostx.hosts",
+          "group": "1_list@2"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "hostx",
+          "title": "Hosts",
+          "icon": "media/hosts.svg"
+        }
+      ]
+    },
+    "views": {
+      "hostx": [
+        {
+          "id": "hostx.hosts",
+          "name": "Hosts"
         }
       ]
     }

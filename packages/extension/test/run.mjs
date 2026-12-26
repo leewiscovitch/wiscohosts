@@ -17,6 +17,7 @@ for (const version of versions) {
     version,
     extensionDevelopmentPath: root,
     extensionTestsPath: join(root, "dist-test", "suite.cjs"),
+    extensionTestsEnv: { HOSTX_CONFIG_DIR: join(root, "test", "fixtures", "site"), HOME: join(root, "test", "fixtures", "site", "home") },
     launchArgs: ["--disable-extensions", "--disable-workspace-trust", "--skip-welcome", "--skip-release-notes"],
   });
 }

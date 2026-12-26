@@ -1,10 +1,11 @@
 import * as skeleton from "./skeleton.test.ts";
+import * as tree from "./tree.test.ts";
 
 // The suite's runner inside VS Code (@vscode/test-electron loads this file and calls run()): each test in turn,
 // a line per test on the console, and a rejection when any failed, which makes the run exit non-zero.
 export async function run(): Promise<void> {
   const failed: string[] = [];
-  for (const [name, fn] of Object.entries(skeleton.tests)) {
+  for (const [name, fn] of Object.entries({ ...skeleton.tests, ...tree.tests })) {
     try {
       await fn();
       console.log(`ok ${name}`);

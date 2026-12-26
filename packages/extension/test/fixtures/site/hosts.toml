@@ -1,0 +1,17 @@
+[defaults]
+via = "direct"
+
+[host.web-1]
+group = "web"
+address = "web-1.example"
+
+[host.web-2]
+group = "web"
+address = "web-2.example"
+
+[host.db-1]
+group = "data"
+via = "ssm"
+instance = "i-0123456789abcdef0"
+aws_profile = "example"
+aws_region = "eu-example-1"
