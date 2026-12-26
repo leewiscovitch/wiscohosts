@@ -67,8 +67,11 @@ packages/extension   the VS Code extension: the tree, the terminal, the files, t
 ```
 
 The extension carries the bundled CLI inside it and runs it with VS Code's own Node (`process.execPath` with
-`ELECTRON_RUN_AS_NODE=1`), so the terminal it opens runs the same `hostx ssh` a person would type, and a laptop
-with no Node still works. On a machine with Node, `hostx` is also on the PATH (npm, or the file copied).
+`ELECTRON_RUN_AS_NODE=1`) for what runs with no terminal (the list, the files' helpers), so a laptop with no Node
+still works. The terminal it opens runs the system's `ssh` (or `aws` for SSM's shell) itself, with the command
+line the core library composes: the same one `hostx ssh` would run. (Proof 2: on Windows VS Code's program has no
+console to hand down, so `ssh` started below it as Node got a hidden console of its own; Lee's yes, 2026-12-26,
+in lane vscode-hosts' session: "done/yes".) On a machine with Node, `hostx` is also on the PATH (npm, or the file copied).
 
 ### The list
 

@@ -65,7 +65,28 @@ and in stable.
 **The CLI's children** get the environment without `ELECTRON_RUN_AS_NODE` (`childEnv`), so a password manager or
 any Electron program it starts runs as itself.
 
-Second half (the terminal in VS Code, by hand): below, when run.
+**Second half, first try (2026-12-26, by hand in the portable VS Code, the `.vsix` from CI on `13054ba`):
+the terminal stays blank.** "Open terminal" on a host started `Code.exe hostx.cjs ssh <host>` as the terminal's
+process, and that started `ssh.exe`. The connection was made (the host showed the session, and the agent's prompt
+was answered), but nothing reached the terminal and nothing typed reached ssh. The processes as read on the laptop:
+`ssh.exe` (parent: the `Code.exe` running `hostx.cjs`) had a `conhost.exe 0x4` of its own: `Code.exe` is a
+Windows program with no console, so it has none to hand down, and Windows gave the console program below it a new
+console, hidden (on another start, with Windows Terminal as the default console host, it opened as a Windows
+Terminal window instead). Closing the VS Code terminal ended `Code.exe` and its `ssh.exe` together: nothing left.
+
+On Linux this doesn't happen (`code` under VS Code's pty has the pty as its terminal; the suite passes there), and
+running the CLI as a child with pipes works on Windows too (`--version`, `list` above).
+
+**What the code does because of it** (Lee's yes, 2026-12-26): the terminal's process is the system's `ssh` itself
+(`aws` for SSM's shell), with the command line the core composes, as `hostx ssh` and `hostx shell` would run it
+(`packages/extension/src/terminal.ts`). The bundled CLI stays for what runs with no terminal. Not taken: the
+design's fallback (Node's single-file executable in the `.vsix`, about 35 MB and a Windows-only build) for the same
+problem.
+
+**Second half, again, with `bc962f2`'s `.vsix`:** not run yet. The first attempt ran the old build still loaded
+in the running VS Code (installing the same version over it needs VS Code quit and started again). To run: quit
+the portable VS Code, start it, "Hosts: Open terminal", the host, then `hostname`, `sleep 30` and Ctrl+C,
+`tput cols` after widening the panel, the bin icon; and over `ssh` no `ssh.exe` of that terminal left.
 
 ## 6. SSM
 
