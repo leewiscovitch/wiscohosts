@@ -39,6 +39,39 @@ extension runs the CLI with VS Code's Node, which is proof 2's, in 0.2).
 
 ## 6. SSM
 
-Not run yet: it needs a Windows instance with the SSM Agent and its role (plan task T7's second half), and the
-Windows laptop's side (the plugin as a child, its console window, how it ends, the `ProxyCommand`'s quoting) comes
-with 0.1's run on Windows. What hostx runs for each command is in `ssm.md`; the tests hold its argv.
+**The answer, from a Linux laptop:** every way works against a Windows Server 2022 instance (`t3.small`, the SSM
+Agent and `AmazonSSMManagedInstanceCore`, **no inbound rule**), run 2026-12-26 from the bundle with a list outside
+any repository (`via = "ssm"`, `instance = "i-0123456789abcdef0"`, a profile and a region). aws-cli 2.41,
+session-manager-plugin 1.2.896, OpenSSH 10.2.
+
+| What | Seen |
+|---|---|
+| `hostx shell <host>` | SSM's own Windows PowerShell 5.1, as `ssm-user` (an administrator); commands typed and answered; `exit` ended the session and hostx with 0 |
+| `hostx ssh <host> -- <command>` | through `AWS-StartSSHSession`, as the list's `ssh_user`; PowerShell as the SSH server's shell; about 10 s per connection, most of it SSM's session set-up; exit 0. The host key is stored under `HostKeyAlias=hostx-<name>` |
+| `hostx cp` both ways | 20 MB of random bytes up in 37 s and back in 54 s (about 0.5 and 0.4 MB/s through SSM); the same SHA-256; the remote side as `<host>:C:/Users/<user>/<file>` |
+| `hostx sftp <host>` | starts in the user's folder, shown as `/C:/Users/<user>`; `ls`, `rm` work on drive-letter paths |
+| `hostx tunnel <host> 3389` | `127.0.0.1:<free port>` printed first, then the plugin's own lines; an RDP connection request through it got the server's X.224 Connection Confirm (NLA offered). Ended by a signal to the process group (as Ctrl+C is in a terminal): no `aws` or plugin process left |
+| `store = "ec2"` | `secretFor` through `aws ec2 get-password-data --priv-launch-key` with the key pair's file (RSA, PEM form): the password, 32 characters, in about 5 s, kept in memory |
+| A profile that doesn't exist | aws's own `The config profile (...) could not be found`, exit 255, passed on unchanged |
+
+**What the instance needed for `ssh`, `sftp`, `cp`** (0.4's `ready` script's first draft; here run by the
+instance's first-boot user data, as an administrator, with the capability's full name):
+
+```powershell
+Get-WindowsCapability -Online -Name 'OpenSSH.Server*' | Add-WindowsCapability -Online   # Windows Update: minutes
+$keys = 'C:\ProgramData\ssh\administrators_authorized_keys'
+Set-Content -Path $keys -Value @('<the public key>')
+icacls.exe $keys /inheritance:r /grant 'Administrators:F' /grant 'SYSTEM:F'
+New-ItemProperty -Path 'HKLM:\SOFTWARE\OpenSSH' -Name DefaultShell -PropertyType String -Force `
+  -Value 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+Set-Service -Name sshd -StartupType Automatic
+Start-Service -Name sshd
+```
+
+SSM's tunnel arrives from the agent on the instance itself, so Windows' firewall rule for port 22 is not needed
+for it (the capability adds one; `ready_firewall = "none"` would remove it: 0.4's).
+
+Not run yet: the Windows laptop's side (the plugin as a child of hostx, its console window, how it ends on Ctrl+C,
+the `ProxyCommand`'s quoting under Windows' OpenSSH): 0.1's run on Windows. The plugin's lines on a tunnel
+(`Starting session...`, `Waiting for connections...`) go to stdout after hostx's own line; a front reading the
+port takes the first line only.
