@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { connect, createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { portPlan, withLocalPort, type PortConn } from "../../../core/src/index.ts";
-import { EXIT, Failure, findHost, fromWays, readSite, runProgram, usage, type Io } from "../context.ts";
+import { ensureAws, EXIT, Failure, findHost, fromWays, readSite, runProgram, usage, type Io } from "../context.ts";
 
 // `hostx tunnel <host> <port> [--local <port>]`: a host's port on 127.0.0.1, printed as `127.0.0.1:<port>`,
 // open until interrupted. A tcp or command plan is served here, one connection or one command per client; an
@@ -90,6 +90,7 @@ export async function tunnel(args: string[], io: Io): Promise<number> {
   }
 
   if (plan.kind === "ssm-forward") {
+    await ensureAws(io, host);
     const localPort = local ?? (await freePort());
     const filled = withLocalPort(plan, localPort);
     io.out(`127.0.0.1:${localPort}`);

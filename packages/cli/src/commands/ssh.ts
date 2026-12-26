@@ -1,5 +1,5 @@
 import { sshCommand } from "../../../core/src/index.ts";
-import { findHost, fromWays, readSite, runProgram, usage, type Io } from "../context.ts";
+import { ensureAws, findHost, fromWays, readSite, runProgram, usage, type Io } from "../context.ts";
 
 // `hostx ssh <host> [--] [command...]`: the system's ssh with the composed options; its exit code.
 export async function ssh(args: string[], io: Io): Promise<number> {
@@ -14,5 +14,6 @@ export async function ssh(args: string[], io: Io): Promise<number> {
   } catch (e) {
     fromWays(e);
   }
+  await ensureAws(io, host);
   return runProgram(io, argv);
 }

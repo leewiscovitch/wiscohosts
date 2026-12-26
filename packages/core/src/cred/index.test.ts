@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Credential } from "../types.ts";
+import type { Credential, Host } from "../types.ts";
 import type { Exec, ExecOptions } from "./exec.ts";
 import { secretFor, splitCommand, storeFor, type SecretStore } from "./index.ts";
 
@@ -73,8 +73,45 @@ test("command_store_failure_names_the_credential_not_the_command_output", async 
   await assert.rejects(secretFor(cred({ store: "command", command: "pw 'x" }), never, { exec: missing }), /its command can't be read: an open ' quote$/);
 });
 
-test("ec2_is_not_built_yet", async () => {
-  await assert.rejects(secretFor(cred({ store: "ec2", key_file: "k.pem" }), never), /store = "ec2" isn't built yet/);
+const awsHost: Host = {
+  name: "app-1",
+  group: "web",
+  via: "ssm",
+  source: "hosts.toml",
+  instance: "i-0123456789abcdef0",
+  aws_profile: "example",
+  aws_region: "eu-example-1",
+  credentials: ["vault-pw"],
+};
+
+test("ec2_password_from_aws", async () => {
+  const seen: { argv: string[]; options?: ExecOptions }[] = [];
+  const exec: Exec = async (argv, options) => (
+    seen.push({ argv, options }),
+    { code: 0, stdout: JSON.stringify({ InstanceId: "i-0123456789abcdef0", PasswordData: "pa$$ é", Timestamp: "x" }), stderr: "" }
+  );
+  const c = cred({ store: "ec2", key_file: "/keys/example.pem" });
+  assert.equal(await secretFor(c, never, { exec, host: awsHost }), "pa$$ é");
+  assert.equal(seen[0]!.argv.slice(0, 3).join(" "), "aws ec2 get-password-data");
+  assert.ok(seen[0]!.argv.includes("/keys/example.pem"));
+  assert.equal(seen[0]!.options?.stderr, "inherit"); // AWS's own words (a sign-in, a denied call) reach the user
+});
+
+test("ec2_password_failures", async () => {
+  const c = cred({ store: "ec2", key_file: "/keys/example.pem" });
+  await assert.rejects(secretFor(c, never), /store = "ec2" needs the host it is for$/);
+  const empty: Exec = async () => ({ code: 0, stdout: '{"PasswordData": ""}', stderr: "" });
+  await assert.rejects(secretFor(c, never, { exec: empty, host: awsHost }), /AWS has no password for i-0123456789abcdef0 yet/);
+  const denied: Exec = async () => ({ code: 254, stdout: "", stderr: "" });
+  await assert.rejects(secretFor(c, never, { exec: denied, host: awsHost }), {
+    message: "cred: read the password of 'vault-pw': aws exited 254 (its own message is above)",
+  });
+  const missing: Exec = async () => {
+    throw Object.assign(new Error("spawn"), { code: "ENOENT" });
+  };
+  await assert.rejects(secretFor(c, never, { exec: missing, host: awsHost }), /aws is not on the PATH$/);
+  const garbage: Exec = async () => ({ code: 0, stdout: "not json", stderr: "" });
+  await assert.rejects(secretFor(c, never, { exec: garbage, host: awsHost }), /aws's answer is not the JSON expected$/);
 });
 
 test("split_command_words", () => {

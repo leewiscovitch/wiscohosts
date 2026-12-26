@@ -1,4 +1,6 @@
-import type { Credential } from "../types.ts";
+import { homedir } from "node:os";
+import { ec2PasswordCommand } from "../aws.ts";
+import type { Credential, Host } from "../types.ts";
 import { realExec, type Exec } from "./exec.ts";
 import { linuxStore } from "./linux.ts";
 import { macosStore } from "./macos.ts";
@@ -25,6 +27,8 @@ export interface SecretDeps {
   store?: SecretStore; // else storeFor(platform)
   exec?: Exec;
   platform?: NodeJS.Platform;
+  host?: Host; // the host the password is for: store = "ec2" reads AWS's password of its instance
+  home?: string; // for a key_file under ~/ (else the user's home)
 }
 
 export function who(cred: Credential): string {
@@ -65,7 +69,34 @@ export async function secretFor(cred: Credential, ask: (q: string) => Promise<st
       if (first === "") throw new Error(`${read}: its command printed nothing`);
       return first;
     }
-    case "ec2":
-      throw new Error(`${read}: store = "ec2" isn't built yet (it comes with SSM)`);
+    case "ec2": {
+      if (deps.host === undefined) throw new Error(`${read}: store = "ec2" needs the host it is for`);
+      let argv: string[];
+      try {
+        argv = ec2PasswordCommand(deps.host, cred.key_file ?? "", deps.home ?? homedir());
+      } catch (e) {
+        throw new Error(`${read}: ${(e as Error).message.replace(/^ways: [^:]+: /, "")}`);
+      }
+      let r;
+      try {
+        // stderr stays the terminal's: a lapsed sign-in or a denied call is said by aws in its own words.
+        r = await exec(argv, { input: "", stderr: "inherit" });
+      } catch (e) {
+        const code = (e as NodeJS.ErrnoException).code;
+        throw new Error(`${read}: ${code === "ENOENT" ? "aws is not on the PATH" : `aws didn't start (${code ?? "error"})`}`);
+      }
+      if (r.code !== 0) throw new Error(`${read}: aws exited ${r.code} (its own message is above)`);
+      let data: unknown;
+      try {
+        data = (JSON.parse(r.stdout) as { PasswordData?: unknown }).PasswordData;
+      } catch {
+        data = undefined;
+      }
+      if (typeof data !== "string") throw new Error(`${read}: aws's answer is not the JSON expected`);
+      if (data === "") {
+        throw new Error(`${read}: AWS has no password for ${argv[4]} yet (it comes a few minutes after the first start, and only for an instance launched with a key pair)`);
+      }
+      return data;
+    }
   }
 }

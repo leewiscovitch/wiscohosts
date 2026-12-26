@@ -1,5 +1,5 @@
 import { sshCommand } from "../../../core/src/index.ts";
-import { findHost, fromWays, readSite, runProgram, usage, type Io, type Site } from "../context.ts";
+import { ensureAws, findHost, fromWays, readSite, runProgram, usage, type Io, type Site } from "../context.ts";
 
 // `hostx cp <src> <dst>`, one side `<host>:<path>`: the system's scp with the composed options.
 // A side is a host's when the text before its first ":" is a name of two letters or more (one letter is a
@@ -28,5 +28,6 @@ export async function cp(args: string[], io: Io): Promise<number> {
   } catch (e) {
     fromWays(e);
   }
+  await ensureAws(io, host);
   return runProgram(io, argv);
 }

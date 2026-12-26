@@ -4,3 +4,4 @@ export { sshConfigHostNames } from "./sshconfig.ts";
 export { configDir } from "./paths.ts";
 export * from "./ways.ts";
 export * from "./cred/index.ts";
+export * from "./aws.ts";

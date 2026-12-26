@@ -243,9 +243,10 @@ test("tunnel_ssm_runs_aws_with_the_local_port", async () => {
   const s = fakeIo("ok");
   assert.equal(await run(["tunnel", "app-1", "3389", "--local", "40123"], s.io), 0);
   assert.deepEqual(s.out, ["127.0.0.1:40123"]);
-  assert.equal(s.spawned.length, 1);
-  assert.ok(s.spawned[0]!.argv.includes("portNumber=3389,localPortNumber=40123"), s.spawned[0]!.argv.join(" "));
-  assert.equal(s.spawned[0]!.argv[0], "aws");
+  const aws = handedOver(s);
+  assert.equal(aws.length, 1);
+  assert.ok(aws[0]!.includes("portNumber=3389,localPortNumber=40123"), aws[0]!.join(" "));
+  assert.equal(aws[0]![0], "aws");
 });
 
 test("tunnel_relay_runs_the_command_per_client", async () => {
@@ -366,4 +367,67 @@ test("cred_usage", async () => {
     const s = credIo([]);
     assert.equal(await run(argv, s.io), 2, argv.join(" "));
   }
+});
+
+const SHELL_ARGV = ["aws", "ssm", "start-session", "--target", "i-0123456789abcdef0", "--profile", "example", "--region", "eu-example-1"];
+
+// The programs run with the terminal handed over (the checks of aws and the plugin run with pipes).
+function handedOver(s: Seen): string[][] {
+  return s.spawned.filter((x) => x.stdio === "inherit").map((x) => x.argv);
+}
+
+test("shell_argv", async () => {
+  const s = fakeIo("ok");
+  assert.equal(await run(["shell", "app-1"], s.io), 0);
+  assert.deepEqual(handedOver(s), [SHELL_ARGV]);
+  assert.deepEqual(s.err, []);
+});
+
+test("shell_refuses_other_ways", async () => {
+  for (const name of ["web-1", "build-1"]) {
+    const s = fakeIo("ok");
+    assert.equal(await run(["shell", name], s.io), 2);
+    assert.deepEqual(s.err, [`hostx: open a shell: '${name}' is not reached through SSM (use hostx ssh)`]);
+    assert.equal(s.spawned.length, 0);
+  }
+  const u = fakeIo("ok");
+  assert.equal(await run(["shell"], u.io), 2);
+  assert.equal(await run(["shell", "app-1", "extra"], u.io), 2);
+});
+
+test("missing_plugin_message", async () => {
+  for (const argv of [["shell", "app-1"], ["ssh", "app-1"], ["sftp", "app-1"], ["cp", "app-1:/a", "."], ["tunnel", "app-1", "22"]]) {
+    const s = fakeIo("ok");
+    const real = s.io.spawn;
+    s.io.spawn = async (a, stdio) => {
+      if (a[0] === "session-manager-plugin") throw Object.assign(new Error("spawn"), { code: "ENOENT" });
+      return real(a, stdio);
+    };
+    assert.equal(await run(argv, s.io), 1, argv.join(" "));
+    assert.equal(s.err.length, 1);
+    assert.match(s.err[0]!, /^hostx: reach 'app-1' through SSM: the Session Manager plugin is not installed \(https:\/\/docs\.aws\.amazon\.com\/[^ ]+\)$/);
+    assert.deepEqual(handedOver(s), [], argv.join(" "));
+  }
+  const noAws = fakeIo("ok", 0);
+  noAws.io.spawn = async () => {
+    throw Object.assign(new Error("spawn"), { code: "ENOENT" });
+  };
+  assert.equal(await run(["shell", "app-1"], noAws.io), 1);
+  assert.match(noAws.err[0]!, /^hostx: reach 'app-1' through SSM: the AWS CLI is not installed \(https:\/\/docs\.aws\.amazon\.com\/[^ ]+\)$/);
+  // Hosts not reached through SSM never ask for aws.
+  const direct = fakeIo("ok");
+  assert.equal(await run(["ssh", "web-1"], direct.io), 0);
+  assert.equal(direct.spawned.length, 1);
+});
+
+test("aws_error_text_is_passed_on", async () => {
+  // A sign-in that has lapsed, a denied call: aws says it on the terminal's stderr itself, and hostx adds nothing.
+  const s = fakeIo("ok");
+  s.io.spawn = async (argv, stdio) => {
+    s.spawned.push({ argv, stdio });
+    return stdio === "inherit" ? 255 : 0;
+  };
+  assert.equal(await run(["shell", "app-1"], s.io), 255);
+  assert.deepEqual(handedOver(s), [SHELL_ARGV]);
+  assert.deepEqual(s.err, []);
 });

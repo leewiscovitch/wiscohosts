@@ -3,6 +3,7 @@ import { cp } from "./commands/cp.ts";
 import { cred } from "./commands/cred.ts";
 import { list } from "./commands/list.ts";
 import { sftp } from "./commands/sftp.ts";
+import { shell } from "./commands/shell.ts";
 import { ssh } from "./commands/ssh.ts";
 import { tunnel } from "./commands/tunnel.ts";
 import { EXIT, Failure, usage, type Io } from "./context.ts";
@@ -15,6 +16,7 @@ export const HELP = `hostx: one list of hosts, the ways in to them
   hostx check                              read the list, say each error
   hostx list [--json] [group]              the hosts: name, group, via, what each has
   hostx ssh <host> [-- command...]         a shell, or a command, through the system's ssh
+  hostx shell <host>                       SSM's own shell, for a host reached through SSM
   hostx sftp <host>                        the system's sftp
   hostx cp <src> <dst>                     the system's scp; one side is <host>:<path>
   hostx tunnel <host> <port> [--local <port>]
@@ -26,12 +28,14 @@ export const HELP = `hostx: one list of hosts, the ways in to them
 
 The list: hosts.toml and hosts.d/*.toml in the config folder (HOSTX_CONFIG_DIR, else ~/.config/hostx, or
 %APPDATA%\\hostx on Windows); the hosts of ~/.ssh/config are in it too.
+A host reached through SSM needs the AWS CLI and its Session Manager plugin (docs/ssm.md).
 Exit codes: 0 done, 1 the operation failed, 2 usage, 3 the list has errors.`;
 
 const COMMANDS: Record<string, (args: string[], io: Io) => number | Promise<number>> = {
   check,
   list,
   ssh,
+  shell,
   sftp,
   cp,
   tunnel,

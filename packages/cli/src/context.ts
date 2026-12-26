@@ -1,10 +1,13 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
+  awsAvailable,
+  AWS_CLI_DOCS,
   configDir,
   loadList,
   mergeSshHosts,
   sshConfigHostNames,
+  SSM_PLUGIN_DOCS,
   type Host,
   type List,
   type SecretStore,
@@ -120,4 +123,14 @@ export async function runProgram(io: Io, argv: string[], stdio: "inherit" | "pip
     if (code === "ENOENT") throw new Failure(`run ${argv[0]}`, `${argv[0]} is not on the PATH`);
     throw new Failure(`run ${argv[0]}`, e instanceof Error ? e.message : String(e));
   }
+}
+
+// A host reached through SSM needs the user's aws and its plugin; without them ssh's ProxyCommand would fail with
+// a line that names neither, so each is asked for first. Other hosts pass at once.
+export async function ensureAws(io: Io, host: Host): Promise<void> {
+  if (host.via !== "ssm") return;
+  const has = await awsAvailable((argv) => io.spawn(argv, "pipe"));
+  const op = `reach '${host.name}' through SSM`;
+  if (!has.aws) throw new Failure(op, `the AWS CLI is not installed (${AWS_CLI_DOCS})`);
+  if (!has.plugin) throw new Failure(op, `the Session Manager plugin is not installed (${SSM_PLUGIN_DOCS})`);
 }

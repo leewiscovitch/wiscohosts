@@ -36,3 +36,9 @@ which is either `"<text>"` or `0x<hex>`.
 
 Not run: a Mac by hand (none at hand; CI's runner only); Node itself on the Windows laptop (no Node there; the
 extension runs the CLI with VS Code's Node, which is proof 2's, in 0.2).
+
+## 6. SSM
+
+Not run yet: it needs a Windows instance with the SSM Agent and its role (plan task T7's second half), and the
+Windows laptop's side (the plugin as a child, its console window, how it ends, the `ProxyCommand`'s quoting) comes
+with 0.1's run on Windows. What hostx runs for each command is in `ssm.md`; the tests hold its argv.
