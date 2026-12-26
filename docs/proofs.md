@@ -75,3 +75,25 @@ Not run yet: the Windows laptop's side (the plugin as a child of hostx, its cons
 the `ProxyCommand`'s quoting under Windows' OpenSSH): 0.1's run on Windows. The plugin's lines on a tunnel
 (`Starting session...`, `Waiting for connections...`) go to stdout after hostx's own line; a front reading the
 port takes the first line only.
+
+## 0.1 on Windows (plan T8)
+
+Run 2026-12-26 on a laptop (Windows 11, Windows PowerShell 5.1, OpenSSH for Windows 9.5p2, Node 26.15.1),
+the bundle built from `a36e462` (SHA-256 `b575cca0…e4ca`; the release differs only in its version string, 0.1.0), against a Linux host over a VPN.
+
+- **Set-up.** The laptop had no Node. winget's `OpenJS.NodeJS.LTS` has no user-scope installer (the MSI needs
+  admin), so the official zip went to `%LOCALAPPDATA%\hostx\node` (checksum against `SHASUMS256.txt`), the bundle
+  beside it with a `hostx.cmd` (`node.exe hostx.cjs %*`) and that folder on the user's PATH. 0.1's install is
+  those three files; a packaged one is later work.
+- **Seen, from a normal prompt:** `hostx check` and `hostx list` (the file's host plus a phone from
+  `~/.ssh/config`); `hostx cred set test` (hidden prompt, asked twice), `cred list` (`keychain`, stored),
+  `cred rm test`: Credential Manager, at the console; `hostx ssh <host>` (a shell on the host); `hostx sftp <host>`
+  with `put` and `get` of a 7-byte file (same bytes back).
+- **Over `ssh` into the laptop** (a key-based logon) the keychain has no vault (T6's 1312): `cred set` there says
+  so; it works only at the console.
+- **Bitwarden's SSH agent** holds the laptop's key and asks before every signature. Several connections started
+  at once pile up prompts; those not answered make ssh print `agent refused operation` and `Permission denied
+  (publickey)`. Not hostx's: plain `ssh` fails the same. Answer one prompt per connection.
+- **Not run on Windows:** SSM (the plugin as a child of hostx, its console window, Ctrl+C, the `ProxyCommand`
+  quoting): no AWS instance this task; 0.1 ships it proven from Linux only. `hostx tunnel`, `cp` from the laptop
+  (`cp` was tried once over ssh while the agent was refusing; not repeated by Lee).
