@@ -22,3 +22,10 @@ Checked: `pnpm lint`, `test` (113, 112 pass, 1 skipped), `build`, `scan` on `adm
 ## Next
 
 The proof's second half again with `bc962f2`'s `.vsix` (VS Code quit and started first), then T2.
+
+## Later, 05:00 UTC: the fixed build on a Windows test guest
+
+The proof's second half with `bc962f2`'s `.vsix`, run by the agent on a Windows 11 test guest (a throwaway
+OpenSSH on `127.0.0.1:2222` as the host, removed after): the terminal shows the remote shell, `ssh.exe` sits under
+VS Code's terminal host with no console of its own, `hostname`, Ctrl+C, the resize (116 to 158 columns) and the bin
+icon (nothing left) all as they should be (docs/proofs.md "2"). Left: the same by hand on the laptop.

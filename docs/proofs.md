@@ -83,10 +83,23 @@ running the CLI as a child with pipes works on Windows too (`--version`, `list` 
 design's fallback (Node's single-file executable in the `.vsix`, about 35 MB and a Windows-only build) for the same
 problem.
 
-**Second half, again, with `bc962f2`'s `.vsix`:** not run yet. The first attempt ran the old build still loaded
-in the running VS Code (installing the same version over it needs VS Code quit and started again). To run: quit
-the portable VS Code, start it, "Hosts: Open terminal", the host, then `hostname`, `sleep 30` and Ctrl+C,
-`tput cols` after widening the panel, the bin icon; and over `ssh` no `ssh.exe` of that terminal left.
+**Second half, again, with `bc962f2`'s `.vsix` (2026-12-26 ~05:00 UTC): yes, on a Windows 11 Pro test guest**
+(26H2, build 26300.9974), driven by the agent: a portable VS Code 1.151.1 of its own, the `.vsix` from CI; the host
+was the guest itself through a throwaway OpenSSH (the official Win32-OpenSSH zip 10.4.0.0p1, SHA-256 checked, run
+as a plain process on `127.0.0.1:2222` with keys of its own: no Windows capability, no service, removed after;
+the remote shell `cmd`). Keys and clicks were sent in the signed-in user's session (a scheduled task as that user,
+`SendKeys` once VS Code's window was the foreground one), screenshots taken there.
+
+| Step | Seen |
+|---|---|
+| "Hosts: Open terminal", the host | a terminal `hostx: <host>` with the remote shell's prompt at once; the process `ssh.exe -p 2222 <user>@127.0.0.1`, its parent VS Code's terminal host (`Code.exe --type=utility ... NodeService`), **no console of its own** |
+| `hostname` | the guest's name |
+| a 120-echo `ping`, Ctrl+C after about 3 s | stopped after 4 replies (`Control-C`, `^C`), the session still there: the next command ran |
+| the width (`$Host.UI.RawUI.WindowSize.Width`; `tput cols` on a Unix shell) | 116; after the side bar closed and the panel grew wider, 158: the resize reaches the far side |
+| the bin icon | the terminal gone; no `ssh.exe` left, no session left on the server |
+
+Still to run: the same by hand on the laptop against a Linux host (the user's own eyes and keyboard, the agent's
+prompt), the plan's last look before T1 is done.
 
 ## 6. SSM
 
