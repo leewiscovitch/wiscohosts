@@ -34,3 +34,6 @@ icon (nothing left) all as they should be (docs/proofs.md "2"). Left: the same b
 
 The owner's run on the laptop: "worked fine"; nothing left running there. Proof 2 done. Next: T2 (proof 3, the
 SFTP client).
+
+A correction: the two "Later" lines above carry wrong times; the run on the test guest was at about 22:45 to
+23:00 UTC and T1 was done at about 23:00 UTC the same day (the times were taken from the morning, not the clock).
