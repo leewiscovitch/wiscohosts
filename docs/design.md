@@ -137,7 +137,8 @@ there is more than one).
   extension must read the same entry, so VS Code's own secret store is not used. How Node reaches each without a
   compiled module is in "To prove first".
 - On a machine with no such store (a headless Linux such as `admin`), `keychain` is an error that names `prompt`
-  and `command`; the tool keeps no password file of its own there.
+  and `command`; the tool keeps no password file of its own there. The same holds on Windows in a key-based SSH
+  logon, which has no credentials and so no vault (proved: `docs/proofs.md` "1").
 - `hostx cred list` shows names, users and whether a password is stored; never a password. `hostx cred rm`.
 - A password goes from the store to its use in memory: to the desktop tab by a message at connect time, to
   `mstsc` through Windows' own `cmdkey` entry for that host (removed when the session ends). Never as an argument.
