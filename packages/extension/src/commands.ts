@@ -3,8 +3,12 @@ import { join } from "node:path";
 import * as vscode from "vscode";
 import type { Host } from "../../core/src/index.ts";
 import { runCli } from "./cli.ts";
+import { causeOf } from "./files/causes.ts";
+import { stderrOf } from "./files/provider.ts";
+import type { Sessions } from "./files/sessions.ts";
+import { toUri } from "./files/uri.ts";
 import { log, showLog } from "./log.ts";
-import { listErrors, sentence } from "./messages.ts";
+import { filesSentence, listErrors, sentence } from "./messages.ts";
 import type { HostNode } from "./model.ts";
 import { terminalLaunch } from "./terminal.ts";
 import type { HostTree } from "./tree.ts";
@@ -47,10 +51,45 @@ function nameOf(arg: HostNode | string | undefined): string | undefined {
 
 export interface Api {
   tree: HostTree;
+  sessions: Sessions;
   lastTerminal(): vscode.Terminal | undefined;
 }
 
-export function register(context: vscode.ExtensionContext, tree: HostTree): Api {
+// "Open files": the host's folder (files_root, else where its SFTP server starts) added to the workspace as a
+// folder named after the host, or shown when it is there already. The first folder of a window with none makes
+// VS Code start its extensions again: the folder is there afterwards all the same.
+async function openFiles(host: Host, sessions: Sessions): Promise<vscode.Uri | undefined> {
+  let path: string;
+  try {
+    path = await sessions.run(host, "read", (c) => c.realpath(host.files_root ?? "."));
+  } catch (e) {
+    log(`files: open ${host.name}: ${e instanceof Error ? e.message : String(e)}`);
+    const c = causeOf(e, stderrOf(host.name), host.name);
+    const message = filesSentence(`The files on ${host.name} didn't open`, c);
+    const pick = /terminal/i.test(c.next ?? "")
+      ? await vscode.window.showErrorMessage(message, "Open terminal")
+      : await vscode.window.showErrorMessage(message);
+    if (pick === "Open terminal") await openTerminal(host, "ssh");
+    return undefined;
+  }
+  const uri = vscode.Uri.parse(toUri(host.name, path));
+  const folders = vscode.workspace.workspaceFolders ?? [];
+  if (!folders.some((f) => f.uri.toString() === uri.toString())) {
+    const added = new Promise<void>((resolve) => {
+      const d = vscode.workspace.onDidChangeWorkspaceFolders(() => (d.dispose(), resolve()));
+      setTimeout(() => (d.dispose(), resolve()), 5000).unref();
+    });
+    if (!vscode.workspace.updateWorkspaceFolders(folders.length, 0, { uri, name: host.name })) {
+      void vscode.window.showErrorMessage(`The files on ${host.name} didn't open: VS Code didn't take the folder. Try again.`);
+      return undefined;
+    }
+    await added;
+  }
+  await vscode.commands.executeCommand("workbench.view.explorer");
+  return uri;
+}
+
+export function register(context: vscode.ExtensionContext, tree: HostTree, sessions: Sessions): Api {
   let last: vscode.Terminal | undefined;
   const reg = (id: string, fn: (...args: never[]) => unknown): void => {
     context.subscriptions.push(vscode.commands.registerCommand(id, fn as (...args: unknown[]) => unknown));
@@ -65,6 +104,20 @@ export function register(context: vscode.ExtensionContext, tree: HostTree): Api 
     const name = nameOf(arg) ?? (await pickHost(tree, (h) => h.via === "ssm"))?.name;
     if (name !== undefined) last = (await openTerminalNamed(name, "shell")) ?? last;
     return last;
+  });
+  reg("hostx.openFiles", async (arg?: HostNode | string) => {
+    const name = nameOf(arg) ?? (await pickHost(tree))?.name;
+    if (name === undefined) return undefined;
+    const host = tree.current().list.hosts.find((h) => h.name === name);
+    if (host === undefined) {
+      void vscode.window.showErrorMessage(`The files on ${name} didn't open: it isn't in the list now. Open "Hosts: read the list again".`);
+      return undefined;
+    }
+    return openFiles(host, sessions);
+  });
+  reg("hostx.closeFiles", async (arg?: HostNode | string) => {
+    const name = nameOf(arg) ?? (await pickHost(tree))?.name;
+    if (name !== undefined) sessions.close(name);
   });
   reg("hostx.copySshLine", async (arg?: HostNode | string) => {
     const name = nameOf(arg) ?? (await pickHost(tree))?.name;
@@ -103,13 +156,14 @@ export function register(context: vscode.ExtensionContext, tree: HostTree): Api 
     const actions = [
       { label: "Open terminal", id: "hostx.openTerminal" },
       ...(host.via === "ssm" ? [{ label: "Open SSM shell", id: "hostx.openShell" }] : []),
+      { label: "Open files", id: "hostx.openFiles" },
       { label: "Copy hostx ssh line", id: "hostx.copySshLine" },
     ];
     const action = await vscode.window.showQuickPick(actions, { placeHolder: host.name });
     if (action !== undefined) await vscode.commands.executeCommand(action.id, host.name);
   });
 
-  return { tree, lastTerminal: () => last };
+  return { tree, sessions, lastTerminal: () => last };
 }
 
 async function pickHost(tree: HostTree, filter: (h: Host) => boolean = () => true): Promise<Host | undefined> {

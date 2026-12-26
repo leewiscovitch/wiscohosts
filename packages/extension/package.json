@@ -20,6 +20,9 @@
   "extensionKind": [
     "ui"
   ],
+  "activationEvents": [
+    "onFileSystem:hostx"
+  ],
   "main": "./dist/extension.cjs",
   "contributes": {
     "commands": [
@@ -32,6 +35,17 @@
       {
         "command": "hostx.openShell",
         "title": "Open SSM shell",
+        "category": "Hosts"
+      },
+      {
+        "command": "hostx.openFiles",
+        "title": "Open files",
+        "category": "Hosts",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "hostx.closeFiles",
+        "title": "Close the files' connection",
         "category": "Hosts"
       },
       {
@@ -90,6 +104,21 @@
           "group": "1_open@2"
         },
         {
+          "command": "hostx.openFiles",
+          "when": "viewItem =~ /^host.*files/",
+          "group": "inline@2"
+        },
+        {
+          "command": "hostx.openFiles",
+          "when": "viewItem =~ /^host.*files/",
+          "group": "1_open@3"
+        },
+        {
+          "command": "hostx.closeFiles",
+          "when": "viewItem =~ /^host.*files/",
+          "group": "1_open@4"
+        },
+        {
           "command": "hostx.copySshLine",
           "when": "viewItem =~ /^host/",
           "group": "2_copy@1"
@@ -129,6 +158,23 @@
           "name": "Hosts"
         }
       ]
+    },
+    "configuration": {
+      "title": "Hosts",
+      "properties": {
+        "hostx.files.idleMinutes": {
+          "type": "number",
+          "default": 10,
+          "minimum": 1,
+          "description": "A host's files' connection unused this long is closed; the next use opens it again."
+        },
+        "hostx.files.maxMegabytes": {
+          "type": "number",
+          "default": 512,
+          "minimum": 1,
+          "description": "A file larger than this is not opened or saved here (it is read whole into memory); copy it with \"hostx cp\" instead."
+        }
+      }
     }
   },
   "scripts": {

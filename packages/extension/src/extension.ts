@@ -1,14 +1,31 @@
 import * as vscode from "vscode";
 import { runCli, type CliResult } from "./cli.ts";
 import { register, type Api } from "./commands.ts";
+import { HostFiles, openClient } from "./files/provider.ts";
+import { Sessions } from "./files/sessions.ts";
 import { HostTree } from "./tree.ts";
 
-// The Hosts view and its commands; the list is read again (at most once in 300 ms) when a file of the site changes.
+// The Hosts view and its commands, and the hosts' files (hostx://). The list is read again (at most once in
+// 300 ms) when a file of the site changes.
 
 export function activate(context: vscode.ExtensionContext): Api {
   const tree = new HostTree();
   context.subscriptions.push(vscode.window.registerTreeDataProvider("hostx.hosts", tree));
-  const api = register(context, tree);
+  const settings = () => vscode.workspace.getConfiguration("hostx.files");
+  const minutes = (): number => Math.max(1, settings().get<number>("idleMinutes", 10));
+  const sessions = new Sessions({ open: openClient, idleMs: minutes() * 60_000 });
+  context.subscriptions.push(
+    { dispose: () => sessions.closeAll() },
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("hostx.files.idleMinutes")) sessions.idleMs = minutes() * 60_000;
+    }),
+    vscode.workspace.registerFileSystemProvider(
+      "hostx",
+      new HostFiles({ sessions, hosts: () => tree.current().list.hosts, maxMegabytes: () => settings().get<number>("maxMegabytes", 512) }),
+      { isCaseSensitive: true },
+    ),
+  );
+  const api = register(context, tree, sessions);
 
   let timer: NodeJS.Timeout | undefined;
   const again = (): void => {

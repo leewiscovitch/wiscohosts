@@ -15,3 +15,8 @@ export function sentence(what: string, hostName: string, cause: unknown): string
 export function listErrors(count: number): string {
   return `The list has ${count} error${count === 1 ? "" : "s"}. Open "Hosts: check the list" to see them.`;
 }
+
+// A host's files: what didn't happen, the cause, the next move.
+export function filesSentence(lead: string, c: { cause: string; next?: string }): string {
+  return `${lead}: ${c.cause}.${c.next ? ` ${c.next}` : ""}`;
+}

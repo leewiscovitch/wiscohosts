@@ -10,7 +10,8 @@ import manifest from "../../package.json" with { type: "json" };
 const id = `${manifest.publisher}.${manifest.name}`;
 const api = async (): Promise<Api> => (await vscode.extensions.getExtension(id)!.activate()) as Api;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const names = (t: TreeNode[]) => t.map((n) => (n.kind === "group" ? `${n.name}:${n.hosts.map((h) => h.host.name).join(",")}` : n.kind));
+// The group "files" is run.mjs's host for the files' tests, there only when an sshd is.
+const names = (t: TreeNode[]) => t.filter((n) => !(n.kind === "group" && n.name === "files")).map((n) => (n.kind === "group" ? `${n.name}:${n.hosts.map((h) => h.host.name).join(",")}` : n.kind));
 
 export const tests: Record<string, () => Promise<void>> = {
   async tree_shows_the_fixture_groups_and_hosts() {

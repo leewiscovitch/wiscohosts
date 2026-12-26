@@ -178,6 +178,11 @@ One function in the library, `open(host, port)`, gives a connection to a port of
   `ssh -s sftp` process per host, kept while in use, and the SFTP protocol (version 3) spoken over its stdin and
   stdout by a client of the core's own (no library: proof 3). So the agent, `known_hosts`, the proxy command and every SSH setting are OpenSSH's, once. Upload and
   download are the Explorer's own drag, copy and paste. Large files show progress and can be cancelled.
+  As built (0.2): a file is read and written whole in memory, a notice with Cancel from 8 MiB, a refusal above
+  `hostx.files.maxMegabytes` (512) that names `hostx cp`; a connection unused for `hostx.files.idleMinutes` (10)
+  is closed; a read that meets a dropped connection is tried once more, a save never (its sentence says the file
+  on the host is incomplete and the text is still in the editor). A window with no folder open yet restarts its
+  extensions when "Open files" adds the first one (VS Code's rule); the folder is there afterwards.
 - A first connection to an unknown host shows SSH's own fingerprint question in the terminal. The files and the
   desktop never answer it themselves: they say "open a terminal on this host once".
 

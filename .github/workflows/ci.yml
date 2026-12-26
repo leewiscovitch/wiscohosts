@@ -34,9 +34,10 @@ jobs:
       - run: pnpm build
       - run: pnpm scan
       # The extension inside a real VS Code (the manifest's floor and stable), once per system (the Node 24 leg:
-      # @vscode/test-electron asks for Node 24.5, though it ran on 22 too). Linux under a virtual display.
+      # @vscode/test-electron asks for Node 24.5, though it ran on 22 too). Linux under a virtual display, with an
+      # sshd of the run's own for the files' tests (test/run.mjs); HOSTX_EXPECT_SSHD turns their skip into a failure.
       - if: matrix.node == 24 && runner.os == 'Linux'
-        run: xvfb-run -a pnpm --filter hostx test:vscode
+        run: HOSTX_EXPECT_SSHD=1 xvfb-run -a pnpm --filter hostx test:vscode
       - if: matrix.node == 24 && runner.os == 'Windows'
         run: pnpm --filter hostx test:vscode
       - if: matrix.node == 24 && runner.os == 'Linux'
