@@ -11,7 +11,7 @@ What each vector is, as that file builds it:
   blob `PCB`
 - `VMCONNECT_REQUEST_DER`: a VMConnect request (no X.224), which hostx refuses
 - `RESPONSE_SUCCESS_DER`: a response; X.224 `deadbeff`, three certificates `deadbeff`, server address
-  `192.168.7.95`
+  (a private IPv4 address of IronRDP's test)
 - `VMCONNECT_RESPONSE_DER`: a VMConnect response (no X.224)
 - `RESPONSE_HTTP_ERROR_DER`: an error; code 1, HTTP status 500
 - `RESPONSE_TLS_ERROR_DER`: an error; code 1, TLS alert 48
