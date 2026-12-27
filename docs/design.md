@@ -203,6 +203,9 @@ One function in the library, `open(host, port)`, gives a connection to a port of
   blob or a VMConnect request is refused. The way in is `openPort` (shared with `hostx tunnel`): a relay's command
   and `aws` start in a process group of their own, which ends whole with the connection; such a child has no
   terminal, so a relay that asks for a password fails instead of asking.
+  A host whose certificate allows no signature (Windows' self-signed one) fails an ECDHE handshake under
+  BoringSSL (VS Code's Node): the proxy then tries once more, on a new way in, with TLS 1.2 and RSA key exchange
+  only, and logs it (0.3 T4).
 - **The server's certificate** is not checked against a CA (a Windows host's is self-signed as a rule). Its
   fingerprint is kept at the first connection, in a file beside the list, and a changed one stops the connection
   with both fingerprints shown and a command to accept the new one. NLA ties the sign-in to that key as well.
@@ -219,6 +222,13 @@ One function in the library, `open(host, port)`, gives a connection to a port of
   one that leaves the tab). What the operating system keeps (Alt+Tab, the Windows key, Ctrl+Alt+Del) has buttons.
   Scancode mode by default; unicode mode by the bar's switch. Proved with a real keyboard before it is called
   done ("To prove first").
+  As built (0.3 T4): VS Code's webview host passes every key of the page on to the workbench (keybindings, the
+  menu bar's Alt), and a contributed keybinding can't stop the menu bar, so the page keeps the keys itself: a
+  listener ahead of everything takes the component's own key listeners while it mounts and hands each key to the
+  component only, except a chord VS Code keeps (`hostx.desktop.chordsForVsCode`, default `["f1"]`), which goes to
+  VS Code only. The page gives the picture the focus back when the window gets it. The clipboard's text goes to
+  the page when the tab becomes active or VS Code's window gets the focus with the tab active; the component's
+  text-only clipboard is the page's own (`proofs.md` "4. The webview" "In VS Code on Linux").
 - **Sign-in:** NLA with the host's credential. **NTLM is proven** (a local account). **Kerberos is not**: a
   domain account on a host or domain that refuses NTLM needs a KDC proxy, which the component supports and nobody
   here has run. Until it is proven the tab says "this host wants Kerberos; open it in the native client" and

@@ -16,7 +16,7 @@ import { parseFromPage, type FromPage, type KeyMode, type ToPage } from "./proto
 // The desktop in a VS Code tab: one webview panel per host (a second "Open desktop" shows the first), titled with
 // the host's name, kept when hidden, its page the built dist/page/ and nothing else. Closing the tab closes the
 // Desktop: the proxy, its way in's children, the listener. The clipboard's text goes to the page when the tab
-// becomes active and comes back when the page reports one.
+// becomes active or VS Code's window is focused with the tab active, and comes back when the page reports one.
 
 export const VIEW_TYPE = "hostx.desktop";
 
@@ -55,6 +55,7 @@ async function askPassword(prompt: string): Promise<string | undefined> {
 export class DesktopTabs {
   private readonly tabs = new Map<string, Tab>();
   private readonly deps: TabsDeps;
+  private kept: string[] = [];
 
   constructor(deps: TabsDeps) {
     this.deps = deps;
@@ -62,6 +63,11 @@ export class DesktopTabs {
 
   get(name: string): Tab | undefined {
     return this.tabs.get(name);
+  }
+
+  setKept(chords: string[]): void {
+    this.kept = chords;
+    for (const t of this.tabs.values()) void t.panel.webview.postMessage({ type: "keep", chords } satisfies ToPage);
   }
 
   setKeyMode(mode: KeyMode): void {
@@ -150,13 +156,21 @@ export class DesktopTabs {
         lastClip = m.text;
         seen.push({ type: "clipboard", text: "" });
       } else seen.push(m);
-      if (m.type === "ready" && panel.active) void sendClipboard();
+      if (m.type === "ready") {
+        void panel.webview.postMessage({ type: "keep", chords: this.kept } satisfies ToPage);
+        if (panel.active) void sendClipboard();
+      }
       desktop.onPage(m);
     });
     panel.onDidChangeViewState(() => {
       if (panel.active) void sendClipboard();
     });
+    // Text copied in another program while this tab stayed the active editor goes over when VS Code is focused.
+    const windowFocus = vscode.window.onDidChangeWindowState((w) => {
+      if (w.focused && panel.active) void sendClipboard();
+    });
     panel.onDidDispose(() => {
+      windowFocus.dispose();
       desktop.close();
       if (this.tabs.get(host.name) === tab) this.tabs.delete(host.name);
       log(`desktop: ${host.name}: the tab closed`);

@@ -172,6 +172,36 @@ Three runs; the third passed every check (the first two found the last two rows'
 its source (`vscode-webview://`), which chords VS Code keeps and which reach the page, a real keyboard's Shift in
 scancode mode, the clipboard between VS Code and the desktop, and a hidden tab kept alive.
 
+### In VS Code on Linux (plan 0.3 T4, 2026-12-27)
+
+**The answer: yes on Linux; the real keyboard on Windows is T8's.** VS Code 1.151.1 from `.vscode-test`, on an
+X server of its own (Xvfb, no window manager), with the built `.vsix` and the machine's own list; driven by
+`xdotool` (real X key events), stills by ImageMagick's `import`, the clipboard by `xclip`, all three already on
+the machine. "Hosts: Open desktop" on the Windows 11 guest, through the same two SSH hops as in the browser.
+
+| What | Seen | What the code does because of it |
+|---|---|---|
+| the first connection from VS Code | the TLS upgrade failed in the proxy: `ERR_SSL_KEY_USAGE_BIT_INCORRECT`. VS Code's Node is Electron's, on BoringSSL, which refuses an ECDHE handshake signed by a certificate whose key usage has no digital signature; Windows' self-signed RDP certificate is such a one. Node's own OpenSSL (the browser rig's proxy) allows it | **the proxy tries once more on a new way in with TLS 1.2 and RSA key exchange only**, and says so in the log; the fingerprint check is the same. Connected in about 1 s after that |
+| the picture | fitted to the tab under the bar, the guest's desktop | |
+| `ABC !@#` typed, scancode mode, 120 ms a key | right, five runs of five | |
+| the same in unicode mode, Shift held | right | |
+| the same at 30 ms a key | keys lost now and then, in both modes; the browser rig (no VS Code) loses the same at that speed, and VS Code's own editor gets every key at 30 ms | not VS Code's: the component's or the guest's path. Held against `mstsc` in T5, and a person's typing in T8 |
+| VS Code's chords with the tab focused, before the change | Ctrl+P reached the guest **and** opened Quick Open; Ctrl+N a new file, Ctrl+\` a terminal, Alt+F the File menu, Alt alone VS Code's menu bar, each also in the guest. A webview's host passes every key of the page on to the workbench, and contributed keybindings can't stop the menu bar | **the page's key gate**: a listener ahead of everything on the page takes the component's own key listeners while it mounts; a key goes to the component only and stops there, unless it is a chord VS Code keeps (`hostx.desktop.chordsForVsCode`, default `["f1"]`), which goes to VS Code only. A component whose listeners aren't of the known shape is left alone, with a warning in the page's console |
+| after the change: Ctrl+P, Ctrl+Shift+P, Ctrl+Tab, Ctrl+W, Ctrl+N, Ctrl+\`, Ctrl+B, Ctrl+J, Ctrl+K, Ctrl+S, Ctrl+F, Ctrl+A, Ctrl+Z, Ctrl+Shift+E, Ctrl+, , Alt, Alt+F, Alt+V, Escape | each reached the guest only (the guest's console printed it, Notepad acted on it), VS Code did nothing | |
+| Alt+F4 | reached the guest (its front window closed); VS Code stayed. Here no window manager could have taken it: on Windows the system may, which T8 sees | the bar's buttons stay for what the system keeps |
+| F1, the chord that leaves | VS Code's command palette opened, nothing reached the guest; after Escape the keys went to the guest again with no click | |
+| the focus after the palette | at first the keys went nowhere until the picture was clicked twice: the component acts on keys only while its canvas has the focus | the page gives the canvas the focus when the window gets it back, on a pointer down and when connected |
+| VS Code's Select All | selected the page's bar text | the page's text can't be selected |
+| text copied on the machine, pasted in the guest | pasted, once the tab was shown again (it was the active tab when the text was copied, so nothing had told the tab) | the text goes over when the tab becomes active, and also when VS Code's window gets the focus with the tab active: tried with a second VS Code window focused and then the first again, the text pasted |
+| text copied in the guest | on the machine's clipboard at once | |
+| another client took the session | the tab said the desktop ended, the proxy closed at once | the cause: "another connection took the desktop over", next "Connect again from the tab to take it back." |
+| the tab hidden 10 min 24 s behind another editor, then shown | still connected: the guest's clock had moved on, the picture right, typing went in at once | a hidden tab keeps its page (`retainContextWhenHidden`) |
+| the tab closed | the log said the tab closed and the proxy ended in the same 10 ms; read by the extension host's PID: no child left (the relay's two `ssh` had been its children), no socket, no listener (the listener had closed at its one connection, as designed) | |
+
+**What waits for a real keyboard on Windows (T8):** Shift and the other modifiers from a person's keyboard in
+scancode mode, typing at a person's speed, what Windows keeps (Alt+Tab, the Windows key, Ctrl+Alt+Del, Alt+F4 with
+a window manager), and F1 leaving the tab there.
+
 ## 6. SSM
 
 **The answer, from a Linux laptop:** every way works against a Windows Server 2022 instance (`t3.small`, the SSM

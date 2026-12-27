@@ -6,6 +6,8 @@ import { Sessions } from "./files/sessions.ts";
 import { problemsOf } from "./problems.ts";
 import { HostTree } from "./tree.ts";
 import { readFileSync } from "node:fs";
+import { keptChords } from "./desktop/chords.ts";
+import { log } from "./log.ts";
 
 // The Hosts view and its commands, and the hosts' files (hostx://). The list is read again (at most once in
 // 300 ms) when a file of the site changes.
@@ -28,8 +30,16 @@ export function activate(context: vscode.ExtensionContext): Api {
     ),
   );
   const api = register(context, tree, sessions);
+  // The chords VS Code keeps while the desktop has the keyboard (chords.ts), sent to every tab's page.
+  const keeps = (): void => {
+    const { kept, unknown } = keptChords(vscode.workspace.getConfiguration("hostx.desktop").get<string[]>("chordsForVsCode"));
+    if (unknown.length > 0) log(`settings: hostx.desktop.chordsForVsCode: no such chord: ${unknown.join(", ")}`);
+    api.desktops.setKept(kept);
+  };
+  keeps();
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("hostx.desktop.chordsForVsCode")) keeps();
       if (e.affectsConfiguration("hostx.desktop.keyMode")) {
         const mode = vscode.workspace.getConfiguration("hostx.desktop").get<string>("keyMode", "scancode");
         api.desktops.setKeyMode(mode === "unicode" ? "unicode" : "scancode");

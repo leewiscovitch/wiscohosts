@@ -42,6 +42,9 @@ export function desktopCause(end: ProxyEnd | { detail: string }, host: string, s
     const d = end.detail;
     for (const [re, c] of SIGN_IN) if (re.test(d)) return { ...c };
     if (/user initiated disconnect/i.test(d)) return { cause: "you disconnected", kind: "disconnected" };
+    if (/Another user connected/i.test(d)) {
+      return { cause: "another connection took the desktop over", next: "Connect again from the tab to take it back.", kind: "ended" };
+    }
     if (/disconnect|logoff|logged off|ended by the server/i.test(d)) {
       return { cause: `${host} ended the desktop`, next: "Connect again from the tab.", kind: "ended" };
     }

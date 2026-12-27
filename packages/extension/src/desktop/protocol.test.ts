@@ -23,6 +23,8 @@ test("every_message_round_trips", () => {
     { type: "clipboard", text: "" },
     { type: "key-mode", mode: "unicode" },
     { type: "key-mode", mode: "scancode" },
+    { type: "keep", chords: ["f1", "ctrl+shift+p"] },
+    { type: "keep", chords: [] },
   ];
   for (const m of toPage) assert.deepEqual(parseToPage(JSON.parse(JSON.stringify(m))), m);
 

@@ -4,6 +4,7 @@ import { Backend, credentialsCallback, displayControl, init } from "@devolutions
 import type { KeyMode, ToPage } from "../protocol.ts";
 import { makeBar, type Scale } from "./bar.ts";
 import { pageHost } from "./host.ts";
+import { keyGate } from "./keys.ts";
 
 // The desktop's page: IronRDP's web component under a bar. The owner (the extension's tab, or the test rig) sends
 // `connect` with the proxy's address, its one-time token and the account; the password goes to the component
@@ -19,6 +20,7 @@ const SCALE: Record<Scale, number> = { fit: 1, real: 3 };
 const KINDS = ["General", "WrongPassword", "LogonFailure", "AccessDenied", "RDCleanPath", "ProxyConnect", "NegotiationFailure"];
 
 const host = pageHost();
+const keys = keyGate();
 
 // The clipboard's text, carried by messages, not by the browser's clipboard (a webview may not read it): the
 // component sees a text-only clipboard whose text is what the owner last sent, and what it writes goes to the
@@ -129,12 +131,14 @@ async function connect(m: Connect): Promise<void> {
     const info = await ui.connect(config);
     account = undefined;
     connected = true;
+    keys.setActive(true);
     ui.setVisibility(true);
     ui.setScale(SCALE[scale] as never);
     bar.setConnected(true);
     bar.setStatus("");
     host.post({ type: "state", state: "connected" });
     fitNow();
+    focusPicture();
     const end = await info.run();
     finish("ended", end.reason());
   } catch (err) {
@@ -153,6 +157,7 @@ function sizeFor(m: Connect): { width: number; height: number } {
 
 function finish(state: "ended" | "failed", detail: string): void {
   connected = false;
+  keys.setActive(false);
   busy = false;
   bar.setConnected(false);
   bar.setStatus(state === "ended" ? "Disconnected" : "Not connected");
@@ -175,6 +180,17 @@ new ResizeObserver(() => {
   resizeTimer = setTimeout(fitNow, RESIZE_GATHER_MS);
 }).observe(screen);
 
+// The component acts on keys only while its picture has the focus, and a press on the picture doesn't give it
+// back once the focus has been elsewhere (VS Code's palette, another tab): the page gives it back itself.
+function focusPicture(): void {
+  if (!connected) return;
+  const el = document.querySelector("iron-remote-desktop");
+  const canvas = el?.shadowRoot?.querySelector("canvas");
+  if (canvas instanceof HTMLElement && (document.activeElement !== el || el?.shadowRoot?.activeElement !== canvas)) canvas.focus();
+}
+window.addEventListener("focus", focusPicture);
+screen.addEventListener("pointerdown", focusPicture, true);
+
 document.getElementById("again")!.addEventListener("click", () => host.post({ type: "ask-reconnect" }));
 
 host.onMessage((m) => {
@@ -187,6 +203,9 @@ host.onMessage((m) => {
       break;
     case "key-mode":
       setKeyMode(m.mode);
+      break;
+    case "keep":
+      keys.setKept(m.chords);
       break;
     case "clipboard":
       clipText = m.text;
@@ -201,6 +220,7 @@ async function start(): Promise<void> {
   el.setAttribute("scale", scale);
   el.setAttribute("flexcenter", "true");
   el.module = Backend;
+  const ready = new Promise((r) => el.addEventListener("ready", r, { once: true }));
   el.addEventListener("ready", (e) => {
     ui = (e as CustomEvent<{ irgUserInteraction: UserInteraction }>).detail.irgUserInteraction;
     ui.setEnableClipboard(true);
@@ -208,7 +228,9 @@ async function start(): Promise<void> {
     ui.onClipboardRemoteUpdateCallback(() => void ui?.saveRemoteClipboardData().catch(() => {}));
     host.post({ type: "ready" });
   });
-  screen.appendChild(el);
+  if (!(await keys.take(() => screen.appendChild(el), ready))) {
+    console.warn("hostx: the component's key listeners aren't of the shape known: VS Code sees the desktop's keys too");
+  }
 }
 
 start().catch((err: unknown) => {

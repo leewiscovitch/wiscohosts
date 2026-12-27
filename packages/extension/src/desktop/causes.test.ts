@@ -58,6 +58,10 @@ test("an_end_by_the_server_and_by_the_person", () => {
   assert.equal(server.cause, "web-1 ended the desktop");
   assert.equal(server.kind, "ended");
   assert.equal(desktopCause({ detail: "server-side disconnect: logoff by another user" }, "web-1").kind, "ended");
+  // recorded: the rig took the same session over while the tab had it
+  const taken = desktopCause({ detail: "[Protocol independent error] Another user connected to the server, forcing the disconnection of the current connection" }, "web-1");
+  assert.equal(taken.cause, "another connection took the desktop over");
+  assert.equal(taken.kind, "ended");
 });
 
 test("an_unknown_text_is_quoted_short_and_holds_no_backtrace", () => {

@@ -11,6 +11,8 @@ body {
   font-size: var(--vscode-font-size, 13px);
 }
 body {
+  /* VS Code's Select All reaches the page as well as the desktop: nothing of the page is selectable */
+  user-select: none;
   display: flex;
   flex-direction: column;
 }

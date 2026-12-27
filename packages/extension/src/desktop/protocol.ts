@@ -19,7 +19,8 @@ export type ToPage =
     }
   | { type: "disconnect" }
   | { type: "clipboard"; text: string }
-  | { type: "key-mode"; mode: KeyMode };
+  | { type: "key-mode"; mode: KeyMode }
+  | { type: "keep"; chords: string[] }; // the chords VS Code keeps (chords.ts); every other key goes to the desktop only
 
 export type PageState = "connecting" | "connected" | "ended" | "failed";
 
@@ -31,6 +32,7 @@ export type FromPage =
 
 const TOKEN = /^[0-9a-f]{64}$/;
 const PROXY = /^ws:\/\/127\.0\.0\.1:[0-9]{1,5}$/;
+const CHORD = /^[a-z0-9+`\-=[\]\\;',./]{1,40}$/;
 const KEY_MODES: readonly string[] = ["scancode", "unicode"];
 const STATES: readonly string[] = ["connecting", "connected", "ended", "failed"];
 const MAX_SIDE = 8192; // RDP's own limit on a desktop's side
@@ -57,6 +59,7 @@ const TO_PAGE: Record<string, { need: Record<string, Check>; may?: Record<string
   disconnect: { need: {} },
   clipboard: { need: { text: str } },
   "key-mode": { need: { mode: oneOf(KEY_MODES) } },
+  keep: { need: { chords: (v) => Array.isArray(v) && v.length <= 64 && v.every((c) => typeof c === "string" && CHORD.test(c)) } },
 };
 
 const FROM_PAGE: typeof TO_PAGE = {

@@ -212,6 +212,18 @@
             "Keys as the characters they type: for a host whose layout differs from this one."
           ],
           "description": "How the desktop tab sends keys. The tab's bar switches it for one session."
+        },
+        "hostx.desktop.chordsForVsCode": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^((ctrl|shift|alt|meta)\\+)*[^+]+$"
+          },
+          "uniqueItems": true,
+          "default": [
+            "f1"
+          ],
+          "markdownDescription": "The chords VS Code keeps while the desktop tab has the keyboard, written as in VS Code's keybindings (`ctrl+shift+p`, `f1`). Every other key goes to the desktop only. The default, `f1`, opens the command palette, which leaves the tab."
         }
       }
     }
