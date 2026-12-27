@@ -3,6 +3,7 @@ import * as vscode from "vscode";
 import { childEnv, sftpPipe, spawnTransport, SftpClient, SftpError, type Host, type SftpAttrs, type Transfer } from "../../../core/src/index.ts";
 import { log } from "../log.ts";
 import { filesSentence } from "../messages.ts";
+import { endsQuietly } from "./cancel.ts";
 import { causeOf } from "./causes.ts";
 import type { Sessions } from "./sessions.ts";
 import { fromUri, HostGone } from "./uri.ts";
@@ -105,9 +106,16 @@ export class HostFiles implements vscode.FileSystemProvider {
       this.capped(content.length, host, path);
       let existed = true;
       if (options.create) existed = await c.lstat(path).then(() => true, () => false);
-      await this.withProgress(content.length, `Saving ${basename(path)} to ${host.name}`, (t) =>
-        c.writeFile(path, content, { create: options.create, overwrite: options.overwrite, ...t }),
-      );
+      try {
+        await this.withProgress(content.length, `Saving ${basename(path)} to ${host.name}`, (t) =>
+          c.writeFile(path, content, { create: options.create, overwrite: options.overwrite, ...t }),
+        );
+      } catch (e) {
+        if (!(e instanceof SftpError && e.kind === "cancelled" && endsQuietly(options, existed))) throw e;
+        await c.remove(path).catch(() => {}); // the cancelled write left what it had written
+        log(`files: copy to ${host.name}:${path}: cancelled, the partial file removed`);
+        return;
+      }
       this.changed.fire([{ type: existed ? vscode.FileChangeType.Changed : vscode.FileChangeType.Created, uri }]);
     });
   }

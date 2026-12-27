@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, relative } from "node:path";
 import * as vscode from "vscode";
 import type { Host } from "../../core/src/index.ts";
 import { runCli } from "./cli.ts";
@@ -9,6 +9,7 @@ import type { Sessions } from "./files/sessions.ts";
 import { toUri } from "./files/uri.ts";
 import { log, showLog } from "./log.ts";
 import { filesSentence, listErrors, sentence } from "./messages.ts";
+import { listFileChoices } from "./editlist.ts";
 import type { HostNode } from "./model.ts";
 import { terminalLaunch } from "./terminal.ts";
 import type { HostTree } from "./tree.ts";
@@ -135,13 +136,23 @@ export function register(context: vscode.ExtensionContext, tree: HostTree, sessi
   });
   reg("hostx.refresh", () => tree.refresh());
   reg("hostx.editList", async () => {
-    const dir = tree.current().dir;
-    const file = join(dir, "hosts.toml");
+    const site = tree.current();
+    const dir = site.dir;
+    const choices = listFileChoices(dir, site.list.files);
+    let file = choices[0]!;
+    if (choices.length > 1) {
+      const pick = await vscode.window.showQuickPick(
+        choices.map((f) => ({ label: relative(dir, f), description: existsSync(f) ? undefined : "not made yet", file: f })),
+        { placeHolder: "The list's files" },
+      );
+      if (pick === undefined) return undefined;
+      file = pick.file;
+    }
     if (!existsSync(file)) {
       const make = "Make it";
       const pick = await vscode.window.showInformationMessage(`There is no list yet (${file}). Make one with two example hosts?`, make);
       if (pick !== make) return undefined;
-      mkdirSync(dir, { recursive: true });
+      mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, EXAMPLE_LIST, { flag: "wx" });
     }
     return vscode.window.showTextDocument(vscode.Uri.file(file));

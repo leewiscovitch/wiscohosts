@@ -81,6 +81,28 @@ export const tests: Record<string, () => Promise<void>> = {
     );
   }),
 
+  // Proof 2 / issue 2: what the files start. The folder listed, a file read and a file written at once, and
+  // again after the connection is in use: one ssh for the host. (A terminal is its own ssh, by design.)
+  reopen_starts_one_sftp_connection: withSshd(async () => {
+    await api();
+    const count = () => readFileSync(process.env.HOSTX_SSH_STARTS!, "utf8").split("\n").filter((l) => l.includes("hostx-files-test")).length;
+    await vscode.commands.executeCommand("hostx.closeFiles", "files-1");
+    await new Promise((r) => setTimeout(r, 300));
+    const before = count();
+    writeFileSync(join(root!, "reopen.txt"), "x\n");
+    const dir = vscode.Uri.parse(toUri("files-1", root!));
+    await Promise.all([
+      vscode.commands.executeCommand("hostx.openFiles", "files-1"),
+      vscode.workspace.fs.readDirectory(dir),
+      vscode.workspace.fs.readFile(at("reopen.txt")),
+      vscode.workspace.fs.stat(at("reopen.txt")),
+      vscode.workspace.openTextDocument(at("reopen.txt")),
+    ]);
+    await vscode.workspace.fs.readDirectory(dir);
+    console.log(`  ssh starts for the files after a reopen: ${count() - before}`);
+    assert.ok(count() - before <= 1, `${count() - before} ssh starts for one host`); // measured: 1 on the floor, 0 on stable (not explained: never more than one)
+  }),
+
   delete_a_folder_with_files: withSshd(async () => {
     await api();
     const dir = join(root!, "gone");

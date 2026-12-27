@@ -78,7 +78,10 @@ if (process.platform !== "win32" && existsSync(SSHD)) {
   const realSsh = execFileSync("sh", ["-c", "command -v ssh"], { encoding: "utf8" }).trim();
   const bin = join(tmp, "bin");
   mkdirSync(bin);
-  writeFileSync(join(bin, "ssh"), `#!/bin/sh\nexec ${realSsh} -F ${config} "$@"\n`);
+  // each start is a line in `count` (the host's name is the last word before the command): the suite counts them
+  const count = join(tmp, "ssh-starts");
+  writeFileSync(count, "");
+  writeFileSync(join(bin, "ssh"), `#!/bin/sh\necho "$*" >> ${count}\nexec ${realSsh} -F ${config} "$@"\n`);
   chmodSync(join(bin, "ssh"), 0o755);
   appendFileSync(join(site, "hosts.toml"), `\n[host.files-1]\ngroup = "files"\nvia = "ssh-config"\nssh_host = "hostx-files-test"\nfiles_root = "${remote}"\n`);
   const child = spawn(SSHD, ["-D", "-e", "-f", join(d, "sshd_config")], { stdio: ["ignore", "ignore", "pipe"] });
@@ -89,7 +92,7 @@ if (process.platform !== "win32" && existsSync(SSHD)) {
     child.kill();
     throw new Error(`${e.message}: ${err}`);
   });
-  Object.assign(env, { PATH: `${bin}${delimiter}${process.env.PATH}`, HOSTX_FILES_TEST_ROOT: remote });
+  Object.assign(env, { PATH: `${bin}${delimiter}${process.env.PATH}`, HOSTX_FILES_TEST_ROOT: remote, HOSTX_SSH_STARTS: count });
 } else if (process.env.HOSTX_EXPECT_SSHD === "1") {
   throw new Error(`hostx: start the test's sshd: no ${SSHD}, and HOSTX_EXPECT_SSHD=1`);
 } else {

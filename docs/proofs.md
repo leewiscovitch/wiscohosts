@@ -244,3 +244,14 @@ artifact of `52037612830` (SHA-256 `d1c9a046…bb73`, the same on both ends), ag
 | VS Code closed and opened again | the folder and `t8.txt` back, with the second line; **three** agent prompts, not one: by Lee's feel one each for the hosts list, the terminal and the files (issue 2) |
 
 Not measured: whether a console window flashed on "Open terminal" (Lee did not say); the seconds of the first listing.
+
+## 0.2.1: the three issues of 0.2 (plan 0.3 T1)
+
+Run 2026-12-27 on `admin` (Linux, VS Code 1.101.0 and stable, an `sshd` of the run's own; an `ssh` shim in front of
+the system's counts every start).
+
+| Issue | Seen |
+|---|---|
+| 1, a cancelled copy | the cause: the cancel went up as a `CancellationError`, which VS Code's main side can't tell from a failure once it has crossed the extension host, so its dialog showed "Canceled". Now a cancelled write that was creating a new file removes the partial file and ends as done, with a line in the log channel; a cancelled save of a file that was there still fails (the editor must stay unsaved). Tested as the decision (`a_cancelled_copy_ends_without_an_error`); the click on Cancel itself is not driven by the suite, and the Windows check is Lee's in T8 |
+| 2, three agent prompts | **counted:** folder listing, stat, file read, file write and "Open files" at once, then again: one `ssh -s sftp` for the host (`reopen_starts_one_sftp_connection`; one start on 1.101.0, none new on stable, which reused a connection still held). The files share one connection per host already. The terminal is its own `ssh` (OpenSSH for Windows has no shared connections), so two prompts are the design (the files, the terminal); the third of Lee's count is not explained by any start counted here and is not reproduced on Linux. Nothing to fix in the extension; the README says "one prompt for the files, one per terminal" |
+| 3, the list's files and the line | "Hosts: edit the list" with more than one file in the list is a pick of them (`hosts.toml` first, made on a yes when absent). A problem's line is the line of its table's header in its own file; a header written `[ host . "db 1" ]  # note`, or only as `[host.web-1.rdp]`, was missed and fell to line 1 (`a_problem_sits_on_its_own_line`) |

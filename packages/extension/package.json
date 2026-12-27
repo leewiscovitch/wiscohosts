@@ -2,7 +2,7 @@
   "name": "hostx",
   "displayName": "Hosts (hostx)",
   "description": "One list of hosts: a terminal on each over SSH, a relay or SSM, with nothing installed on the host but its SSH server.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "leewiscovitch",
   "license": "MIT",
   "private": true,
