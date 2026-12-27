@@ -3,7 +3,9 @@ import { runCli, type CliResult } from "./cli.ts";
 import { register, type Api } from "./commands.ts";
 import { HostFiles, openClient } from "./files/provider.ts";
 import { Sessions } from "./files/sessions.ts";
+import { problemsOf } from "./problems.ts";
 import { HostTree } from "./tree.ts";
+import { readFileSync } from "node:fs";
 
 // The Hosts view and its commands, and the hosts' files (hostx://). The list is read again (at most once in
 // 300 ms) when a file of the site changes.
@@ -26,6 +28,22 @@ export function activate(context: vscode.ExtensionContext): Api {
     ),
   );
   const api = register(context, tree, sessions);
+
+  // The list's errors as problems in their files, redone after every reading of the list.
+  const problems = vscode.languages.createDiagnosticCollection("hostx");
+  const fill = (): void => {
+    problems.clear();
+    const by = new Map<string, vscode.Diagnostic[]>();
+    for (const p of problemsOf(tree.current().list.errors, (f) => readFileSync(f, "utf8"))) {
+      const range = new vscode.Range(p.line, 0, p.line, Number.MAX_SAFE_INTEGER);
+      const d = new vscode.Diagnostic(range, p.message, vscode.DiagnosticSeverity.Error);
+      d.source = "hostx";
+      by.set(p.file, [...(by.get(p.file) ?? []), d]);
+    }
+    for (const [file, ds] of by) problems.set(vscode.Uri.file(file), ds);
+  };
+  fill();
+  context.subscriptions.push(problems, tree.onDidChangeTreeData(fill));
 
   let timer: NodeJS.Timeout | undefined;
   const again = (): void => {

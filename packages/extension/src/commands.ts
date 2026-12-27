@@ -89,6 +89,14 @@ async function openFiles(host: Host, sessions: Sessions): Promise<vscode.Uri | u
   return uri;
 }
 
+// Three commented lines a new list starts with: names of no site.
+const EXAMPLE_LIST = `# One [host.<name>] table per host; "hostx help" says the fields. Remove the # to use one.
+# [host.example]
+# address = "example.invalid"
+# [host.web-1]
+# address = "web-1.example.invalid"
+`;
+
 export function register(context: vscode.ExtensionContext, tree: HostTree, sessions: Sessions): Api {
   let last: vscode.Terminal | undefined;
   const reg = (id: string, fn: (...args: never[]) => unknown): void => {
@@ -130,20 +138,24 @@ export function register(context: vscode.ExtensionContext, tree: HostTree, sessi
     const dir = tree.current().dir;
     const file = join(dir, "hosts.toml");
     if (!existsSync(file)) {
+      const make = "Make it";
+      const pick = await vscode.window.showInformationMessage(`There is no list yet (${file}). Make one with two example hosts?`, make);
+      if (pick !== make) return undefined;
       mkdirSync(dir, { recursive: true });
-      writeFileSync(file, '# One [host.<name>] table per host; see "hostx help".\n', { flag: "wx" });
+      writeFileSync(file, EXAMPLE_LIST, { flag: "wx" });
     }
-    await vscode.window.showTextDocument(vscode.Uri.file(file));
+    return vscode.window.showTextDocument(vscode.Uri.file(file));
   });
   reg("hostx.checkList", async () => {
     try {
       const r = await runCli(["check"]);
       log(`check: exit ${r.code}\n${r.stdout}${r.stderr}`);
-      if (r.code === 0) void vscode.window.showInformationMessage("The list is fine.");
+      const n = tree.refresh().list.errors.length; // the problems follow the reading
+      if (r.code === 0 && n === 0) void vscode.window.showInformationMessage("The list is fine.");
       else {
-        const n = tree.refresh().list.errors.length;
         void vscode.window.showErrorMessage(n > 0 ? listErrors(n) : "The list check didn't finish. Open the Hosts log to see why.");
-        showLog();
+        if (n > 0) await vscode.commands.executeCommand("workbench.actions.view.problems");
+        else showLog();
       }
     } catch (e) {
       log(`check: ${e instanceof Error ? e.message : String(e)}`);
