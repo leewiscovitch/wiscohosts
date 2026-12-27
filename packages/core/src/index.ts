@@ -15,3 +15,5 @@ export * from "./rdp/cleanpath.ts";
 export { openPort, PortError } from "./rdp/port.ts";
 export type { OpenPort, PortDeps } from "./rdp/port.ts";
 export { keepFingerprint, keptFingerprint } from "./rdp/fingerprints.ts";
+export { CERTIFICATE_CHANGED, startProxy } from "./rdp/proxy.ts";
+export type { ProxyEnd, ProxyOptions, RdpProxy } from "./rdp/proxy.ts";
