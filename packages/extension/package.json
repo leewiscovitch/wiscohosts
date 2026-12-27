@@ -183,6 +183,8 @@
     "test:vscode": "node build.mjs --tests && node test/run.mjs"
   },
   "devDependencies": {
+    "@devolutions/iron-remote-desktop": "0.12.1",
+    "@devolutions/iron-remote-desktop-rdp": "0.9.0",
     "@vscode/test-electron": "4.0.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2"

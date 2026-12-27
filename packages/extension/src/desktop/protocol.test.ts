@@ -56,7 +56,7 @@ test("a_connect_without_a_token_is_refused", () => {
   assert.throws(() => parseToPage({ ...connect, token: "" }), /token/);
   assert.throws(() => parseToPage({ ...connect, token: "xyz" }), /token/);
   // The other fields are held as strictly.
-  assert.throws(() => parseToPage({ ...connect, proxy: "ws://192.0.2.1:50123" }), /proxy/);
+  assert.throws(() => parseToPage({ ...connect, proxy: "ws://web-1.example.test:50123" }), /proxy/);
   assert.throws(() => parseToPage({ ...connect, width: 0 }), /width/);
   assert.throws(() => parseToPage({ ...connect, height: 1.5 }), /height/);
   assert.throws(() => parseToPage({ ...connect, keyMode: "raw" }), /keyMode/);

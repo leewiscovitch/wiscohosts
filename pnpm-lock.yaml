@@ -44,6 +44,12 @@ importers:
 
   packages/extension:
     devDependencies:
+      '@devolutions/iron-remote-desktop':
+        specifier: 0.12.1
+        version: 0.12.1
+      '@devolutions/iron-remote-desktop-rdp':
+        specifier: 0.9.0
+        version: 0.9.0
       '@vscode/test-electron':
         specifier: 4.0.0
         version: 4.0.0
@@ -103,6 +109,12 @@ packages:
   '@azure/msal-node@7.2.5':
     resolution: {integrity: sha512-DmgN4jTdXbxDY4z8L4rnwOPzEllidzKAH5ep5AlLPxejMPW1w42KxlGbyKpYdiDukopt0CKDnNKU9hPz47fd+g==}
     engines: {node: '>=20'}
+
+  '@devolutions/iron-remote-desktop-rdp@0.9.0':
+    resolution: {integrity: sha512-m2yf+acRpUgat8JIkHpH9BRfKhdoxJPhti4JsT1S87JOUJBl0dLTbPpOgDgCy5zY5eBDLE+gZwAUAOvfbZwLbQ==}
+
+  '@devolutions/iron-remote-desktop@0.12.1':
+    resolution: {integrity: sha512-GH/OZDLjUiqC0PSCiv1j2iPQsa/vvkGwVMcyr1NI3KDydLS9j53Ssyvq85zc/FBxt69t3487UojOXR4fEurgPw==}
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -1012,6 +1024,10 @@ snapshots:
     dependencies:
       '@azure/msal-common': 16.18.1
       jsonwebtoken: 9.0.3
+
+  '@devolutions/iron-remote-desktop-rdp@0.9.0': {}
+
+  '@devolutions/iron-remote-desktop@0.12.1': {}
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
