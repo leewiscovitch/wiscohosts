@@ -32,7 +32,7 @@ export interface TestCert {
 export function selfSigned(cn = "test.example.test"): TestCert {
   const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
   const serial = randomBytes(8);
-  serial[0]! &= 0x7f;
+  serial[0] = (serial[0]! & 0x7f) | 0x01; // positive, and no leading zero byte (DER's INTEGER is minimal)
   const tbs = seq(
     tlv(0xa0, tlv(0x02, Buffer.from([2]))),
     tlv(0x02, serial),
