@@ -8,6 +8,13 @@ address = "web-1.example"
 [host.web-2]
 group = "web"
 address = "web-2.example"
+credential = "example"
+rdp = { port = 3389, size = "fit" }
+
+[credential.example]
+user = "example"
+store = "command"
+command = "node --version"
 
 [host.db-1]
 group = "data"

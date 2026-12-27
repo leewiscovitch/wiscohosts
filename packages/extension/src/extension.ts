@@ -28,6 +28,14 @@ export function activate(context: vscode.ExtensionContext): Api {
     ),
   );
   const api = register(context, tree, sessions);
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("hostx.desktop.keyMode")) {
+        const mode = vscode.workspace.getConfiguration("hostx.desktop").get<string>("keyMode", "scancode");
+        api.desktops.setKeyMode(mode === "unicode" ? "unicode" : "scancode");
+      }
+    }),
+  );
 
   // The list's errors as problems in their files, redone after every reading of the list.
   const problems = vscode.languages.createDiagnosticCollection("hostx");

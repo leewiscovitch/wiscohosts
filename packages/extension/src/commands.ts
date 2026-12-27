@@ -13,6 +13,7 @@ import { listFileChoices } from "./editlist.ts";
 import type { HostNode } from "./model.ts";
 import { terminalLaunch } from "./terminal.ts";
 import type { HostTree } from "./tree.ts";
+import { DesktopTabs } from "./desktop/tab.ts";
 
 // A terminal of VS Code's running the system's ssh (or aws, for SSM's shell) itself: proof 2. A second call on the
 // same host makes a second terminal.
@@ -53,6 +54,7 @@ function nameOf(arg: HostNode | string | undefined): string | undefined {
 export interface Api {
   tree: HostTree;
   sessions: Sessions;
+  desktops: DesktopTabs;
   lastTerminal(): vscode.Terminal | undefined;
 }
 
@@ -134,6 +136,31 @@ export function register(context: vscode.ExtensionContext, tree: HostTree, sessi
     await vscode.env.clipboard.writeText(`hostx ssh ${name}`);
     void vscode.window.showInformationMessage(`Copied "hostx ssh ${name}".`);
   });
+  const desktops = new DesktopTabs({
+    extensionUri: context.extensionUri,
+    dir: () => tree.current().dir,
+    credentials: () => tree.current().list.credentials,
+    openTerminal: (h) => openTerminal(h, "ssh"),
+    openNative: (h) => vscode.commands.executeCommand("hostx.openDesktopNative", h.name),
+  });
+  context.subscriptions.push({ dispose: () => desktops.closeAll() });
+  const hostNamed = (name: string, what: string): Host | undefined => {
+    const host = tree.current().list.hosts.find((h) => h.name === name);
+    if (host === undefined) void vscode.window.showErrorMessage(`The ${what} on ${name} didn't open: it isn't in the list now. Open "Hosts: read the list again".`);
+    return host;
+  };
+  reg("hostx.openDesktop", async (arg?: HostNode | string) => {
+    const name = nameOf(arg) ?? (await pickHost(tree, (h) => h.rdp !== undefined))?.name;
+    if (name === undefined) return undefined;
+    const host = hostNamed(name, "desktop");
+    return host === undefined ? undefined : desktops.open(host);
+  });
+  // The native client is plan 0.3's T5; until then the command says so.
+  reg("hostx.openDesktopNative", async (arg?: HostNode | string) => {
+    const name = nameOf(arg) ?? (await pickHost(tree, (h) => h.rdp !== undefined))?.name;
+    if (name === undefined) return;
+    void vscode.window.showInformationMessage(`The native client isn't in this version yet. Use "Open desktop" for ${name}.`);
+  });
   reg("hostx.refresh", () => tree.refresh());
   reg("hostx.editList", async () => {
     const site = tree.current();
@@ -180,13 +207,19 @@ export function register(context: vscode.ExtensionContext, tree: HostTree, sessi
       { label: "Open terminal", id: "hostx.openTerminal" },
       ...(host.via === "ssm" ? [{ label: "Open SSM shell", id: "hostx.openShell" }] : []),
       { label: "Open files", id: "hostx.openFiles" },
+      ...(host.rdp !== undefined
+        ? [
+            { label: "Open desktop", id: "hostx.openDesktop" },
+            { label: "Open desktop in the native client", id: "hostx.openDesktopNative" },
+          ]
+        : []),
       { label: "Copy hostx ssh line", id: "hostx.copySshLine" },
     ];
     const action = await vscode.window.showQuickPick(actions, { placeHolder: host.name });
     if (action !== undefined) await vscode.commands.executeCommand(action.id, host.name);
   });
 
-  return { tree, sessions, lastTerminal: () => last };
+  return { tree, sessions, desktops, lastTerminal: () => last };
 }
 
 async function pickHost(tree: HostTree, filter: (h: Host) => boolean = () => true): Promise<Host | undefined> {

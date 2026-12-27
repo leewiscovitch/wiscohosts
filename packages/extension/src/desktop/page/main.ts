@@ -19,6 +19,21 @@ const SCALE: Record<Scale, number> = { fit: 1, real: 3 };
 const KINDS = ["General", "WrongPassword", "LogonFailure", "AccessDenied", "RDCleanPath", "ProxyConnect", "NegotiationFailure"];
 
 const host = pageHost();
+
+// The clipboard's text, carried by messages, not by the browser's clipboard (a webview may not read it): the
+// component sees a text-only clipboard whose text is what the owner last sent, and what it writes goes to the
+// owner. Installed before the component starts, which reads navigator.clipboard once.
+let clipText = "";
+Object.defineProperty(navigator, "clipboard", {
+  configurable: true,
+  value: {
+    readText: async () => clipText,
+    writeText: async (text: string) => {
+      clipText = text;
+      host.post({ type: "clipboard", text });
+    },
+  },
+});
 const body = document.body;
 const screen = document.getElementById("screen")!;
 const ended = document.getElementById("ended")!;
@@ -97,7 +112,7 @@ async function connect(m: Connect): Promise<void> {
     .withDestination("hostx:3389") // the proxy ignores it: it opens the way in it was started for
     .withProxyAddress(m.proxy)
     .withAuthToken(m.token)
-    .withDesktopSize({ width: m.width, height: m.height })
+    .withDesktopSize(sizeFor(m))
     .withExtension(displayControl(true))
     .withExtension(
       credentialsCallback(() => {
@@ -126,6 +141,14 @@ async function connect(m: Connect): Promise<void> {
     account = undefined;
     finish(connected ? "ended" : "failed", detailOf(err));
   }
+}
+
+// The page's own picture area when it has one, else the size the owner sent.
+function sizeFor(m: Connect): { width: number; height: number } {
+  const r = screen.getBoundingClientRect();
+  const w = Math.floor(r.width);
+  const h = Math.floor(r.height);
+  return w >= 200 && h >= 200 ? { width: w, height: h } : { width: m.width, height: m.height };
 }
 
 function finish(state: "ended" | "failed", detail: string): void {
@@ -166,8 +189,8 @@ host.onMessage((m) => {
       setKeyMode(m.mode);
       break;
     case "clipboard":
-      // The clipboard's text is T4's (it is VS Code's to hand over); a browser's page has none to give.
-      console.info("hostx: the clipboard's text isn't carried yet");
+      clipText = m.text;
+      if (connected && m.text !== "") void ui?.sendClipboardData().catch(() => {});
       break;
   }
 });
@@ -180,7 +203,9 @@ async function start(): Promise<void> {
   el.module = Backend;
   el.addEventListener("ready", (e) => {
     ui = (e as CustomEvent<{ irgUserInteraction: UserInteraction }>).detail.irgUserInteraction;
-    ui.setEnableClipboard(false);
+    ui.setEnableClipboard(true);
+    ui.setEnableAutoClipboard(false);
+    ui.onClipboardRemoteUpdateCallback(() => void ui?.saveRemoteClipboardData().catch(() => {}));
     host.post({ type: "ready" });
   });
   screen.appendChild(el);

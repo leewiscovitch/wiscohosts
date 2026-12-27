@@ -49,6 +49,17 @@
         "category": "Hosts"
       },
       {
+        "command": "hostx.openDesktop",
+        "title": "Open desktop",
+        "category": "Hosts",
+        "icon": "$(vm)"
+      },
+      {
+        "command": "hostx.openDesktopNative",
+        "title": "Open desktop in the native client",
+        "category": "Hosts"
+      },
+      {
         "command": "hostx.copySshLine",
         "title": "Copy hostx ssh line",
         "category": "Hosts"
@@ -119,6 +130,21 @@
           "group": "1_open@4"
         },
         {
+          "command": "hostx.openDesktop",
+          "when": "viewItem =~ /^host.*desktop/",
+          "group": "inline@3"
+        },
+        {
+          "command": "hostx.openDesktop",
+          "when": "viewItem =~ /^host.*desktop/",
+          "group": "1_open@5"
+        },
+        {
+          "command": "hostx.openDesktopNative",
+          "when": "viewItem =~ /^host.*desktop/",
+          "group": "1_open@6"
+        },
+        {
           "command": "hostx.copySshLine",
           "when": "viewItem =~ /^host/",
           "group": "2_copy@1"
@@ -173,6 +199,19 @@
           "default": 512,
           "minimum": 1,
           "description": "A file larger than this is not opened or saved here (it is read whole into memory); copy it with \"hostx cp\" instead."
+        },
+        "hostx.desktop.keyMode": {
+          "type": "string",
+          "enum": [
+            "scancode",
+            "unicode"
+          ],
+          "default": "scancode",
+          "enumDescriptions": [
+            "Keys as the keyboard's own keys: the host's keyboard layout decides the characters.",
+            "Keys as the characters they type: for a host whose layout differs from this one."
+          ],
+          "description": "How the desktop tab sends keys. The tab's bar switches it for one session."
         }
       }
     }

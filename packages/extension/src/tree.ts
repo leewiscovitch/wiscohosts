@@ -43,7 +43,7 @@ export class HostTree implements vscode.TreeDataProvider<TreeNode> {
       case "host": {
         const item = new vscode.TreeItem(node.host.name, vscode.TreeItemCollapsibleState.None);
         item.description = node.description;
-        item.contextValue = ["host", node.has.shell ? "ssm" : "", node.has.files ? "files" : ""].filter(Boolean).join(".");
+        item.contextValue = ["host", node.has.shell ? "ssm" : "", node.has.files ? "files" : "", node.has.desktop ? "desktop" : ""].filter(Boolean).join(".");
         item.tooltip = `${node.host.name} (${node.host.group}, ${node.description})`;
         item.command = undefined;
         return item;
