@@ -1,6 +1,5 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { connect, createServer, type AddressInfo, type Server, type Socket } from "node:net";
-import { portPlan, withLocalPort, type PortConn } from "../../../core/src/index.ts";
+import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
+import { openPort, portPlan, PortError, withLocalPort, type OpenPort, type PortConn } from "../../../core/src/index.ts";
 import { ensureAws, EXIT, Failure, findHost, fromWays, readSite, runProgram, usage, type Io } from "../context.ts";
 
 // `hostx tunnel <host> <port> [--local <port>]`: a host's port on 127.0.0.1, printed as `127.0.0.1:<port>`,
@@ -45,37 +44,38 @@ async function freePort(): Promise<number> {
   return p;
 }
 
-// One client: a connection to the host's port, or the plan's command with the client on its stdin and stdout.
-function serveOne(client: Socket, conn: PortConn, io: Io, children: Set<ChildProcess>): void {
-  if (conn.kind === "tcp") {
-    const upstream = connect(conn.port, conn.host);
-    upstream.on("error", (e: NodeJS.ErrnoException) => {
-      io.err(`hostx: reach ${conn.host}:${conn.port}: ${e.code ?? e.message}`);
+// One client: the host's port opened for it (a connection, or the plan's command with the client on its stdin and
+// stdout), and the bytes passed both ways until either side ends.
+function serveOne(client: Socket, conn: PortConn, io: Io, open: Set<OpenPort>): void {
+  let port: OpenPort | undefined;
+  let gone = false;
+  client.on("error", () => client.destroy());
+  client.on("close", () => {
+    gone = true;
+    port?.close();
+  });
+  openPort(conn).then(
+    (p) => {
+      if (gone) return p.close();
+      port = p;
+      open.add(p);
+      const done = () => {
+        open.delete(p);
+        p.close();
+        client.end();
+      };
+      p.stream.on("error", done);
+      p.stream.on("end", done);
+      p.stream.on("close", done);
+      client.on("close", () => open.delete(p));
+      client.pipe(p.stream);
+      p.stream.pipe(client);
+    },
+    (e: unknown) => {
+      io.err(`hostx: ${e instanceof PortError ? e.message : (e as Error).message}`);
       client.destroy();
-    });
-    client.on("error", () => upstream.destroy());
-    client.on("close", () => upstream.destroy());
-    upstream.on("close", () => client.destroy());
-    client.pipe(upstream).pipe(client);
-    return;
-  }
-  if (conn.kind !== "command") return;
-  // The command is the site's relay text (or ssh -W), run by the system's shell as the site wrote it.
-  const child = spawn(conn.command, { shell: true, stdio: ["pipe", "pipe", "inherit"] });
-  children.add(child);
-  child.on("error", (e) => {
-    io.err(`hostx: run the relay: ${e.message}`);
-    client.destroy();
-  });
-  child.on("exit", () => {
-    children.delete(child);
-    client.end();
-  });
-  client.on("error", () => child.kill());
-  client.on("close", () => child.kill());
-  client.pipe(child.stdin!);
-  child.stdout!.pipe(client);
-  child.stdin!.on("error", () => client.destroy());
+    },
+  );
 }
 
 export async function tunnel(args: string[], io: Io): Promise<number> {
@@ -97,12 +97,12 @@ export async function tunnel(args: string[], io: Io): Promise<number> {
     return runProgram(io, (filled as { argv: string[] }).argv);
   }
 
-  const children = new Set<ChildProcess>();
+  const open = new Set<OpenPort>();
   const sockets = new Set<Socket>();
   const server = createServer((client) => {
     sockets.add(client);
     client.on("close", () => sockets.delete(client));
-    serveOne(client, plan, io, children);
+    serveOne(client, plan, io, open);
   });
   const bound = await listen(server, local ?? 0);
   io.out(`127.0.0.1:${bound}`);
@@ -112,7 +112,7 @@ export async function tunnel(args: string[], io: Io): Promise<number> {
     io.signal.addEventListener("abort", () => resolve(), { once: true });
   });
   for (const s of sockets) s.destroy();
-  for (const c of children) c.kill();
+  for (const p of open) p.close();
   await new Promise((r) => server.close(r));
   return EXIT.done;
 }

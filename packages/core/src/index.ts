@@ -11,3 +11,7 @@ export * from "./aws.ts";
 export { SftpClient, SftpError } from "./sftp/client.ts";
 export type { SftpAttrs, SftpErrorKind, SftpTransport, Transfer } from "./sftp/client.ts";
 export { spawnTransport } from "./sftp/transport.ts";
+export * from "./rdp/cleanpath.ts";
+export { openPort, PortError } from "./rdp/port.ts";
+export type { OpenPort, PortDeps } from "./rdp/port.ts";
+export { keepFingerprint, keptFingerprint } from "./rdp/fingerprints.ts";
