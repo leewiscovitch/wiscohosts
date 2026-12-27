@@ -1,0 +1,66 @@
+/* The desktop's page: the bar on top, the picture filling the rest. VS Code's theme colours when the page is a
+   webview; plain colours in a browser. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--vscode-editor-background, #1e1e1e);
+  color: var(--vscode-foreground, #ccc);
+  font-family: var(--vscode-font-family, system-ui, sans-serif);
+  font-size: var(--vscode-font-size, 13px);
+}
+body {
+  display: flex;
+  flex-direction: column;
+}
+#bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  min-height: 24px;
+  flex: none;
+  border-bottom: 1px solid var(--vscode-panel-border, #444);
+}
+#bar .host {
+  font-weight: 600;
+  margin-right: 8px;
+}
+#bar .status {
+  margin-left: auto;
+  opacity: 0.8;
+}
+#bar button,
+#ended button {
+  background: var(--vscode-button-secondaryBackground, #3a3d41);
+  color: var(--vscode-button-secondaryForeground, #fff);
+  border: 1px solid transparent;
+  border-radius: 2px;
+  padding: 2px 8px;
+  font: inherit;
+  cursor: pointer;
+}
+#bar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#screen {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+#screen iron-remote-desktop {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#ended {
+  position: fixed;
+  inset: 40% 0 auto 0;
+  text-align: center;
+}
+#ended[hidden] {
+  display: none;
+}

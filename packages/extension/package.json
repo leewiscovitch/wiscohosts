@@ -179,8 +179,10 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "build:page": "node build.mjs --page",
     "package": "node build.mjs && node test/package-files.mjs && vsce package --no-dependencies --out dist-vsix/",
-    "test:vscode": "node build.mjs --tests && node test/run.mjs"
+    "test:vscode": "node build.mjs --tests && node test/run.mjs",
+    "test:desktop-live": "pnpm -w compile && node build.mjs --page && node test/rig/live.mjs"
   },
   "devDependencies": {
     "@devolutions/iron-remote-desktop": "0.12.1",

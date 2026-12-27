@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- The desktop's page. The build fills the style hashes; the owner (the extension's tab or the test rig) fills
+     {{source}} (the page's own origin), {{host}} and {{scale}}, each escaped for HTML. The content policy is the
+     tab's, kept here so a plain browser enforces it too. connect-src's data: is the RDP backend's WebAssembly,
+     which it fetches from a data: URL inside its own module; the style hash is the component's one <style>;
+     style-src-attr is the sizes it sets as style attributes on its own elements (no script can run from either). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{source}} 'wasm-unsafe-eval'; style-src {{source}} {{style-hashes}}; style-src-attr 'unsafe-inline'; img-src {{source}} data: blob:; connect-src ws://127.0.0.1:* data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{host}}</title>
+<link rel="stylesheet" href="page.css">
+</head>
+<body data-host="{{host}}" data-scale="{{scale}}">
+<div id="bar" role="toolbar" aria-label="Desktop"></div>
+<div id="screen"></div>
+<div id="ended" hidden>
+  <p id="ended-text"></p>
+  <button id="again" type="button">Connect again</button>
+</div>
+<script type="module" src="page.js"></script>
+</body>
+</html>

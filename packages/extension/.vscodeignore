@@ -1,6 +1,8 @@
 **
 !dist/extension.cjs
 !dist/hostx.cjs
+!dist/page/**
+!THIRD-PARTY.md
 !media/**
 !package.json
 !README.md
