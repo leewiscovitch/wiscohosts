@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, realpathSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as vscode from "vscode";
@@ -67,7 +67,8 @@ export const tests: Record<string, () => Promise<void>> = {
     await withSite(async (_a, dir) => {
       const editor = (await vscode.commands.executeCommand("hostx.editList")) as vscode.TextEditor | undefined;
       assert.ok(editor);
-      assert.equal(editor.document.uri.fsPath, join(dir, "hosts.toml"));
+      // Windows spells the same file by drive-letter case and short names: compare the real file
+    assert.equal(realpathSync.native(editor.document.uri.fsPath).toLowerCase(), realpathSync.native(join(dir, "hosts.toml")).toLowerCase());
     });
   },
 };
