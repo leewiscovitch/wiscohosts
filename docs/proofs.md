@@ -241,6 +241,6 @@ artifact of `52037612830` (SHA-256 `d1c9a046…bb73`, the same on both ends), ag
 | Cancel on a copy | no partial file on the host, but a modal error box "Canceled" (issue 1) |
 | "Hosts: edit the list" | opens `hosts.toml` (made on a yes, removed after); a line un-commented without its table: the tree's "The list has 1 error", the tab's red 1; mended: the hosts back. Does not reach `hosts.d` (issue 3) |
 | "Hosts: connect to..." | a list of what to open; Terminal: the Bitwarden SSH agent prompted once, the shell loaded |
-| VS Code closed and opened again | the folder and `t8.txt` back, with the second line; **three** agent prompts, not one (issue 2) |
+| VS Code closed and opened again | the folder and `t8.txt` back, with the second line; **three** agent prompts, not one: by Lee's feel one each for the hosts list, the terminal and the files (issue 2) |
 
 Not measured: whether a console window flashed on "Open terminal" (Lee did not say); the seconds of the first listing.
