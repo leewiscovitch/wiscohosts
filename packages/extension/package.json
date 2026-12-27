@@ -179,7 +179,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "package": "node build.mjs && vsce package --no-dependencies --out dist-vsix/",
+    "package": "node build.mjs && node test/package-files.mjs && vsce package --no-dependencies --out dist-vsix/",
     "test:vscode": "node build.mjs --tests && node test/run.mjs"
   },
   "devDependencies": {

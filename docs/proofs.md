@@ -174,10 +174,33 @@ Start-Service -Name sshd
 SSM's tunnel arrives from the agent on the instance itself, so Windows' firewall rule for port 22 is not needed
 for it (the capability adds one; `ready_firewall = "none"` would remove it: 0.4's).
 
-Not run yet: the Windows laptop's side (the plugin as a child of hostx, its console window, how it ends on Ctrl+C,
-the `ProxyCommand`'s quoting under Windows' OpenSSH): 0.1's run on Windows. The plugin's lines on a tunnel
-(`Starting session...`, `Waiting for connections...`) go to stdout after hostx's own line; a front reading the
-port takes the first line only.
+The plugin's lines on a tunnel (`Starting session...`, `Waiting for connections...`) go to stdout after hostx's own
+line; a front reading the port takes the first line only.
+
+### From a Windows laptop (0.2's T7)
+
+Run 2026-12-27 on a laptop (Windows 11, OpenSSH for Windows 9.5p2, the bundle's Node; aws-cli 2.44.8,
+session-manager-plugin 1.2.896, both by winget) against a new instance of the same kind (`i-0123456789abcdef0`,
+no inbound rule), with a list in `%APPDATA%\hostx\hosts.d` outside any repository, removed after. The extension
+from the commit before this one's fix, with the icon put in by hand (below).
+
+| What | Seen |
+|---|---|
+| `hostx ssh <host> -- 'hostname; whoami'` | the `ProxyCommand` through Windows' OpenSSH and `cmd`: the host's name and `administrator`, in 4 s |
+| `hostx cp` 1 MiB up, then back | 6 s each way; the same SHA-256; the local side a `C:\...` path, the host's `C:/...` |
+| The first connection | ssh asks about the host's key (stored under `HostKeyAlias=hostx-<name>`); with no console to answer, it waits. A person answers in a terminal once |
+| "Open terminal" in VS Code | a shell on the host; Ctrl+C reached the host's command; no console window of the plugin, neither a flash nor one left; closing the terminal left no `aws`, plugin or `ssh` process (read after) |
+| "Open SSM shell" | the same: SSM's own PowerShell, Ctrl+C reached it, no console window, nothing left after |
+| "Open files", a file made and saved | the folder listed; `t7-note.txt` saved and read back on the host with the same 17 bytes |
+| The key | a key with a passphrase, served by the desktop's SSH agent (Bitwarden, a yes per connection); from a session with no agent ssh gets `Permission denied (publickey)` after the server accepts the key |
+| A wrong clock | the laptop 5 hours fast: `aws` said `Signature not yet current`, through `hostx ssh` only a 403 `Server authentication failed`; right again after the time service ran (`docs/ssm.md` "What the laptop needs") |
+
+**Found and fixed:** the `.vsix` left out `media/hosts.svg` (`.vscodeignore` let only `dist/` in), so the Hosts
+icon was missing from the activity bar; the tests load the extension from its folder and couldn't see it.
+`test/package-files.mjs` (run by `package`) now fails when a file the manifest names is not in the package.
+
+Not measured: the seconds of the first listing of "Open files" (Lee: "all acted as described"). Not run from
+Windows: `hostx tunnel` (proved from Linux above), a lapsed SSO sign-in.
 
 ## 0.1 on Windows (plan T8)
 

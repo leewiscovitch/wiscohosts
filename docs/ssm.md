@@ -32,6 +32,12 @@ ssh_user = "Administrator"     # for hostx ssh, sftp, cp, once the host has an S
   message; run `aws sso login --profile <profile>` and try again.
   [Control user session access](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-getting-started-restrict-access.html).
 - For `hostx ssh`, `sftp`, `cp`: the system's OpenSSH client, and a key the host accepts.
+- **The laptop's clock right** (within about 5 minutes): AWS refuses a request signed at a wrong time. `aws`
+  alone says `Signature not yet current` (or `Signature expired`); through ssh's `ProxyCommand` it shows only as
+  `An error occurred (403) when calling the StartSession operation: Server authentication failed`. On Windows the
+  time service must run (`Start-Service W32Time; w32tm /resync /force`, as an administrator).
+- For the VS Code extension's files: an SSH agent that holds the key (the files can't ask for a passphrase), and
+  the host's key already known (taken once in a terminal, `hostx ssh <host>`).
 
 ## What the instance needs
 
