@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { connect, createServer, type AddressInfo, type Server, type Socket } from "node:net";
-import { TLSSocket } from "node:tls";
+import { Duplex } from "node:stream";
+import { connect as realTlsConnect, TLSSocket, type ConnectionOptions } from "node:tls";
 import { WebSocket } from "ws";
 import { decodeError, decodeResponse, encodeRequest, type CleanPathErrorBody } from "./cleanpath.ts";
 import { openPort } from "./port.ts";
@@ -290,5 +291,40 @@ test("works_over_a_command_as_over_a_socket", async () => {
   assert.equal((await c.next()).toString(), "through the relay");
   c.ws.close();
   assert.deepEqual(await proxy.ended, { kind: "closed", by: "client" });
+  server.close();
+});
+
+// Electron's TLS (BoringSSL, VS Code's own Node) refuses a server certificate whose key usage has no digital
+// signature under a signed key exchange: a Windows host's own certificate. The proxy opens the way in again and
+// offers RSA key exchange on TLS 1.2 alone, once. The fake server's certificate is ECDSA, so the second attempt's
+// options are recorded and the handshake made with the defaults.
+test("a_certificate_with_no_signature_usage_is_tried_again_with_rsa_key_exchange", async () => {
+  const cert = selfSigned();
+  const server = await fakeServer(cert);
+  const calls: ConnectionOptions[] = [];
+  const notes: string[] = [];
+  const tlsConnect: typeof realTlsConnect = ((opts: ConnectionOptions) => {
+    calls.push(opts);
+    if (calls.length === 1) {
+      const t = new TLSSocket(new Duplex({ read() {}, write(_c, _e, cb) { cb(); } }));
+      setImmediate(() => t.emit("error", Object.assign(new Error("KEY_USAGE_BIT_INCORRECT"), { code: "ERR_SSL_KEY_USAGE_BIT_INCORRECT" })));
+      return t;
+    }
+    return realTlsConnect({ socket: opts.socket, rejectUnauthorized: false });
+  }) as typeof realTlsConnect;
+  const proxy = await startProxy({ open: opener(server), kept: cert.sha256, keep: () => {}, tlsConnect, note: (l) => notes.push(l) });
+  const c = await client(proxy);
+  decodeResponse(await c.first);
+  assert.equal(server.connections, 2);
+  assert.deepEqual(server.x224, [X224_REQUEST, X224_REQUEST]);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0]!.ciphers, undefined);
+  assert.equal(calls[1]!.maxVersion, "TLSv1.2");
+  assert.doesNotMatch(String(calls[1]!.ciphers), /ECDHE|DHE/);
+  assert.match(notes.join("\n"), /RSA key exchange/);
+  c.ws.send(Buffer.from("after the second try"));
+  assert.equal((await c.next()).toString(), "after the second try");
+  c.ws.close();
+  await proxy.ended;
   server.close();
 });

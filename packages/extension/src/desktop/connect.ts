@@ -128,6 +128,7 @@ export class Desktop {
     const proxy = await this.deps.startProxy({
       open: () => this.deps.openPort(plan, { stderr: (t) => this.keepStderr(t) }),
       kept: keptFingerprint(dir, name),
+      note: (line) => this.deps.log(`desktop: ${name}: ${line}`),
       keep: (sha) => {
         keepFingerprint(dir, name, sha);
         this.deps.log(`desktop: ${name}: kept the certificate's fingerprint sha256:${sha} (known_desktops)`);

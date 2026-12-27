@@ -2,7 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo, Socket } from "node:net";
 import type { Duplex } from "node:stream";
-import { connect as tlsConnect, type TLSSocket } from "node:tls";
+import { connect as nodeTlsConnect, type TLSSocket } from "node:tls";
 import { WebSocketServer, type RawData, type WebSocket } from "ws";
 import { CleanPathError, decodeRequest, encodeError, encodeResponse, type CleanPathErrorBody } from "./cleanpath.ts";
 
@@ -11,7 +11,11 @@ import { CleanPathError, decodeRequest, encodeError, encodeResponse, type CleanP
 //   2. that connection's first WebSocket message is a request whose proxy auth is the token; the destination it
 //      names is ignored (the way in is the one the proxy was started with)
 //   3. open() the way in; write the request's X.224; read one TPKT packet back (the server's confirm)
-//   4. TLS over that stream, no CA check (a Windows host's certificate is its own); the certificate's SHA-256
+//   4. TLS over that stream, no CA check (a Windows host's certificate is its own). Electron's TLS (BoringSSL: VS
+//      Code's Node) refuses a certificate whose key usage has no digital signature under a signed key exchange,
+//      which a Windows host's own certificate is; on that one error the way in is opened again, the X.224 request
+//      sent again, and TLS 1.2 with RSA key exchange alone offered (no forward secrecy: the price of a host's
+//      default certificate; a certificate that allows signatures never gets here). The certificate's SHA-256
 //      against the kept one: changed, the end, and nothing of the client's is forwarded; none kept, keep() it
 //   5. the response (the X.224 confirm, the chain, the server's address), then bytes both ways
 // Any failure answers the client with an RDCleanPath error and ends; any end closes the client, the stream, the
@@ -40,7 +44,13 @@ export interface ProxyOptions {
   keep: (sha256: string) => void;
   waitMs?: number; // for the first message; 10 000
   answerMs?: number; // for the server's X.224 confirm and the TLS handshake; 20 000
+  note?: (line: string) => void; // the operator's lines (the RSA key exchange's second try)
+  tlsConnect?: typeof nodeTlsConnect; // for the tests
 }
+
+// RSA key exchange only (the names OpenSSL and BoringSSL share): the server's key decrypts, it signs nothing.
+const RSA_KEY_EXCHANGE = "AES256-GCM-SHA384:AES128-GCM-SHA256:AES256-SHA:AES128-SHA";
+const KEY_USAGE = "ERR_SSL_KEY_USAGE_BIT_INCORRECT";
 
 // RDCleanPath's codes (ironrdp-rdcleanpath): 1 general, 2 negotiation, 103 target unreachable, 105 TLS handshake
 // failed; 16384 is the first of the implementation-specific ones, here "the server's certificate changed".
@@ -103,9 +113,13 @@ function readTpkt(stream: Duplex, ms: number): Promise<Buffer> {
   });
 }
 
-function upgrade(stream: Duplex, ms: number): Promise<TLSSocket> {
+function upgrade(stream: Duplex, ms: number, connect: typeof nodeTlsConnect, rsaOnly: boolean): Promise<TLSSocket> {
   return new Promise((resolve, reject) => {
-    const up = tlsConnect({ socket: stream as Socket, rejectUnauthorized: false });
+    const up = connect({
+      socket: stream as Socket,
+      rejectUnauthorized: false,
+      ...(rsaOnly ? { ciphers: RSA_KEY_EXCHANGE, maxVersion: "TLSv1.2" as const } : {}),
+    });
     const timer = setTimeout(() => {
       up.destroy();
       reject(new Error(`no TLS handshake in ${seconds(ms)}`));
@@ -203,29 +217,39 @@ export async function startProxy(opts: ProxyOptions): Promise<RdpProxy> {
       return fail("request", why, { code: GENERAL, httpStatus: 400 });
     }
 
-    try {
-      way = await opts.open();
-    } catch (e) {
-      return fail("way-in", (e as Error).message, { code: UNREACHABLE });
-    }
-    if (finished) return way.close();
-    way.stream.on("error", () => {});
+    let confirm: Buffer | undefined;
+    for (const rsaOnly of [false, true]) {
+      try {
+        way = await opts.open();
+      } catch (e) {
+        return fail("way-in", (e as Error).message, { code: UNREACHABLE });
+      }
+      if (finished) return way.close();
+      way.stream.on("error", () => {});
 
-    let confirm: Buffer;
-    try {
-      way.stream.write(x224);
-      confirm = await readTpkt(way.stream, answerMs);
-    } catch (e) {
-      return fail("x224", (e as Error).message, { code: NEGOTIATION });
-    }
-    if (finished) return;
+      try {
+        way.stream.write(x224);
+        confirm = await readTpkt(way.stream, answerMs);
+      } catch (e) {
+        return fail("x224", (e as Error).message, { code: NEGOTIATION });
+      }
+      if (finished) return;
 
-    try {
-      up = await upgrade(way.stream, answerMs);
-    } catch (e) {
-      const err = e as NodeJS.ErrnoException;
-      return fail("tls", err.code ? `${err.code}: ${err.message}` : err.message, { code: TLS_FAILED });
+      try {
+        up = await upgrade(way.stream, answerMs, opts.tlsConnect ?? nodeTlsConnect, rsaOnly);
+        break;
+      } catch (e) {
+        const err = e as NodeJS.ErrnoException;
+        if (err.code === KEY_USAGE && !rsaOnly && !finished) {
+          opts.note?.("the host's certificate allows no signature: TLS 1.2 with RSA key exchange, on a new way in");
+          way.close();
+          way = undefined;
+          continue;
+        }
+        return fail("tls", err.code ? `${err.code}: ${err.message}` : err.message, { code: TLS_FAILED });
+      }
     }
+    if (up === undefined || confirm === undefined || way === undefined) return fail("tls", "no TLS handshake", { code: TLS_FAILED });
     if (finished) return up.destroy();
     up.on("error", () => {});
 
