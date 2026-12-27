@@ -328,3 +328,25 @@ test("a_certificate_with_no_signature_usage_is_tried_again_with_rsa_key_exchange
   await proxy.ended;
   server.close();
 });
+
+// A TLS socket whose handshake failed still hears what comes after: closing the way in under it forwards the
+// stream's AbortError to it, when Node's own listener may be gone, and an error nobody hears is thrown.
+test("a_failed_handshake_keeps_its_error_listener", async () => {
+  const cert = selfSigned();
+  const server = await fakeServer(cert);
+  let t: TLSSocket | undefined;
+  let before = 0;
+  const tlsConnect: typeof realTlsConnect = (() => {
+    t = new TLSSocket(new Duplex({ read() {}, write(_c, _e, cb) { cb(); } }));
+    before = t.listenerCount("error");
+    setImmediate(() => t!.emit("error", Object.assign(new Error("the handshake"), { code: "ERR_SSL_WRONG_VERSION_NUMBER" })));
+    return t;
+  }) as typeof realTlsConnect;
+  const proxy = await startProxy({ open: opener(server), kept: cert.sha256, keep: () => {}, tlsConnect });
+  const c = await client(proxy);
+  const end = await proxy.ended;
+  assert.equal(end.kind, "failed");
+  assert.ok(t!.listenerCount("error") > before, "the proxy no longer listens on the TLS socket");
+  c.ws.terminate();
+  server.close();
+});

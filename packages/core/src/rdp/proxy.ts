@@ -126,14 +126,14 @@ function upgrade(stream: Duplex, ms: number, connect: typeof nodeTlsConnect, rsa
     }, ms);
     up.once("secureConnect", () => {
       clearTimeout(timer);
-      up.off("error", onError);
       resolve(up);
     });
-    const onError = (e: Error) => {
+    // Kept for the socket's life: after a failed handshake, closing the way in under it forwards the stream's
+    // AbortError here, and an error with no listener is thrown. A second reject is a no-op.
+    up.on("error", (e: Error) => {
       clearTimeout(timer);
       reject(e);
-    };
-    up.once("error", onError);
+    });
   });
 }
 
