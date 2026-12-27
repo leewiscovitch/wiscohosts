@@ -209,6 +209,12 @@ One function in the library, `open(host, port)`, gives a connection to a port of
 - **The tab:** a webview, kept when hidden. A bar above the picture: the host, Ctrl+Alt+Del, the Windows key, fit
   or real size, the key mode, disconnect. The picture follows the tab's size (the spike's resize). Clipboard text
   both ways when the tab has the focus. File transfer through the desktop is left for later (the files have SFTP).
+  As built (0.3 T3, the page `packages/extension/src/desktop/page/`, its messages `desktop/protocol.ts`): the page
+  runs in the webview and as a plain page (the live rig's browser); its content policy is the plan's with
+  `data:` in `connect-src` (the RDP backend fetches its WebAssembly from a `data:` URL) and `style-src-attr
+  'unsafe-inline'` (the component's sizes), its one `<style>` allowed by a hash the build reads; the component
+  doesn't always close its WebSocket on Disconnect, so the tab's owner closes the proxy when the page says the
+  session ended (`proofs.md` "4. The webview").
 - **Keys:** the tab asks VS Code for the keyboard (a setting lists the chords VS Code keeps, default: only the
   one that leaves the tab). What the operating system keeps (Alt+Tab, the Windows key, Ctrl+Alt+Del) has buttons.
   Scancode mode by default; unicode mode by the bar's switch. Proved with a real keyboard before it is called

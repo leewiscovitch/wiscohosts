@@ -140,6 +140,38 @@ in the middle of a write, the status codes, rename with and without the extensio
 (an sshd of the test's own as the test's user: every method and 20 MiB; CI's Ubuntu leg with
 `HOSTX_EXPECT_SSHD=1`, so it can't pass by being skipped).
 
+## 4. The webview
+
+### In a browser (plan 0.3 T3, 2026-12-27)
+
+**The answer so far: yes, as far as a browser can show it.** The desktop's page (`packages/extension/src/desktop/
+page/`: IronRDP's web component 0.12.1 with its RDP backend 0.9.0, a bar, one module that differs by place)
+runs as a plain page in a headless Chromium (Chrome for Testing 159) on a Linux machine, under the tab's content
+policy, against a Windows 11 guest reached through two SSH hops (a relay), the proxy (`startProxy` with
+`openPort`) between them. The rig is `packages/extension/test/rig/`: `serve.mjs` serves the built page and starts
+a proxy per connection for a host of the machine's own list; `live.mjs` drives the browser over Chrome's DevTools
+protocol (`ws`, no browser library) with real key events (`keyDown`/`keyUp`, Shift held down) and prints one line
+per check. It runs only when asked, `HOSTX_LIVE_HOST=<host> pnpm --filter hostx test:desktop-live`, never in CI.
+Three runs; the third passed every check (the first two found the last two rows' changes).
+
+| What | Seen | What the code does because of it |
+|---|---|---|
+| connect, the guest's account given once through the component's credentials callback | connected in 1.3 to 1.9 s through both hops; the picture, the sign-in, the desktop | the page drops the password when the connection is up or has failed |
+| the certificate's fingerprint | kept at the first connection (`known_desktops`, one line); with a digit of that line changed by hand the next connection stopped at stage `fingerprint`, the page told RDCleanPath error 16384, before any byte of the client went on | as designed (T2); the owner turns 16384 into its sentence (T4) |
+| a resize, the page 1280x800 to 1600x900 | the desktop 1280x767 to 1600x867, the picture area under the bar, gathered for 300 ms | the picture follows the page's size |
+| the bar's Windows key, then `notepad` and Enter typed | the Start menu, then Notepad | |
+| `ABC !@# abc` typed in scancode mode, then in unicode mode | both lines read back right from the still | scancode by default; unicode by the bar's switch |
+| Shift pressed once for each capital, in unicode mode | Windows offered Sticky Keys: in unicode mode the characters go as unicode but the modifiers as scancodes, so the guest saw five Shift presses in a row with nothing between | the rig holds Shift over a run of capitals, as a person does. A person who taps Shift five times in unicode mode meets the same question: for the tab's help to say (T4) |
+| the bar's Ctrl+Alt+Del | the guest's secure screen; Escape back to the desktop | |
+| Disconnect, then a second connection | the page told "ended: user initiated disconnect"; the second connection found the same session (Notepad open, the text in it) | |
+| **the proxy after Disconnect** | the first run saw the WebSocket close at once; the next two runs saw it stay open 30 s after the page had said the session ended: the component doesn't always close its WebSocket | **the tab's owner closes its proxy when the page says `ended` or `failed`** (the rig does, and the proxy and the relay's `ssh` were over at once, none left); T4's tab does the same |
+| the content policy of the plan (as a `<meta>`, so the browser enforces it) | two things refused at first: the backend fetches its WebAssembly from a `data:` URL inside its own module (refused by `connect-src`), and the component sets its sizes as `style` attributes on its own elements (six refusals of `style-src-attr`); its one `<style>` element was allowed by its hash | the policy adds `data:` to `connect-src` and `style-src-attr 'unsafe-inline'` (style attributes only; no script runs from either, nothing remote is loaded); the `<style>` is allowed by its SHA-256, which the build reads from the pinned package and a package of another shape stops the build. After the change nothing was refused |
+| the console | only the component's own warning that it can't read the clipboard (no permission in a plain page; the page turns the component's clipboard off) | the clipboard's text is carried by messages in the tab (T4) |
+
+**What a browser can't show**, left to the tab in VS Code (T4, the rest of proof 4): the webview's own policy and
+its source (`vscode-webview://`), which chords VS Code keeps and which reach the page, a real keyboard's Shift in
+scancode mode, the clipboard between VS Code and the desktop, and a hidden tab kept alive.
+
 ## 6. SSM
 
 **The answer, from a Linux laptop:** every way works against a Windows Server 2022 instance (`t3.small`, the SSM
