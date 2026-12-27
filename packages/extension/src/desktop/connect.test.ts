@@ -220,8 +220,9 @@ test("closing_the_tab_ends_the_proxy_and_its_children", { skip: process.platform
   const dir = mkdtempSync(join(tmpdir(), "hostx-desktop-"));
   const pidFile = join(dir, "pid");
   let proxy: RdpProxy | undefined;
-  // a relay whose command writes its shell's pid and echoes (the shell is the group's leader)
-  const host: Host = { ...HOST, via: "relay", relay: `sh -c 'echo $$ > ${pidFile}; exec cat' {host} {port}` };
+  // a relay whose command writes its shell's pid and takes what comes, answering nothing (the shell is the group's
+  // leader): the proxy waits for the X.224 answer, so only the tab's close can end it
+  const host: Host = { ...HOST, via: "relay", relay: `sh -c 'echo $$ > ${pidFile}; exec cat > /dev/null' {host} {port}` };
   const r = rig({ startProxy: async (opts) => (proxy = await startProxy(opts)), openPort: (conn, d) => openPort(conn, d), dir }, host);
   r.d.onPage({ type: "ready" });
   await r.d.connect();
@@ -230,7 +231,8 @@ test("closing_the_tab_ends_the_proxy_and_its_children", { skip: process.platform
   await new Promise((res, rej) => (ws.once("open", res), ws.once("error", rej)));
   const x224 = Buffer.from([3, 0, 0, 11, 6, 0xe0, 0, 0, 0, 0, 0]);
   ws.send(encodeRequest({ destination: "x", proxyAuth: c.token, x224 }));
-  for (let i = 0; i < 100 && !existsSync(pidFile); i++) await tick(20);
+  // the file is there before the shell has written its line into it
+  for (let i = 0; i < 100 && !(existsSync(pidFile) && readFileSync(pidFile, "utf8").endsWith("\n")); i++) await tick(20);
   const pid = Number(readFileSync(pidFile, "utf8").trim());
   assert.ok(pid > 0);
   assert.doesNotThrow(() => process.kill(pid, 0));
