@@ -196,6 +196,13 @@ One function in the library, `open(host, port)`, gives a connection to a port of
   client's RDCleanPath request, opens the way in, passes the X.224 exchange, does the TLS upgrade, hands the
   certificate chain back and then moves bytes. It ends with the tab. It ignores the destination the client names
   and uses the host it was started for.
+  As built (0.3 T2, the library's `rdp/`): the first TCP connection to the listener closes it; a request that is
+  no WebSocket, a wrong token, or no first message in 10 s ends the proxy; each failure answers the client with an
+  RDCleanPath error (103 the way in, 2 the X.224 exchange, 105 TLS, 16384 a changed certificate, 1 with HTTP 401 a
+  wrong token) and says its stage (`token`, `request`, `way-in`, `x224`, `tls`, `fingerprint`). A preconnection
+  blob or a VMConnect request is refused. The way in is `openPort` (shared with `hostx tunnel`): a relay's command
+  and `aws` start in a process group of their own, which ends whole with the connection; such a child has no
+  terminal, so a relay that asks for a password fails instead of asking.
 - **The server's certificate** is not checked against a CA (a Windows host's is self-signed as a rule). Its
   fingerprint is kept at the first connection, in a file beside the list, and a changed one stops the connection
   with both fingerprints shown and a command to accept the new one. NLA ties the sign-in to that key as well.
