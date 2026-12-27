@@ -223,3 +223,24 @@ the bundle built from `a36e462` (SHA-256 `b575cca0…e4ca`; the release differs 
 - **Not run on Windows:** SSM (the plugin as a child of hostx, its console window, Ctrl+C, the `ProxyCommand`
   quoting): no AWS instance this task; 0.1 ships it proven from Linux only. `hostx tunnel`, `cp` from the laptop
   (`cp` was tried once over ssh while the agent was refusing; not repeated by Lee).
+
+## 0.2 on Windows (plan T8)
+
+Run 2026-12-27 on the laptop, Lee at the screen, the portable VS Code in `C:\tech\hostx-vscode`, the `.vsix` from CI's
+artifact of `52037612830` (SHA-256 `d1c9a046…bb73`, the same on both ends), against `admin` by `direct` over the VPN.
+
+| Step | Seen |
+|---|---|
+| The Hosts icon and tree | the icon in the activity bar; `lab` > `admin` (direct), `ssh` > two hosts from `~/.ssh/config` |
+| "Open terminal" | a shell on `admin`, `hostname` answered `admin` |
+| "Open files", a file made, edited, saved | `t8.txt` on the host with both lines. The editor wrote `CRLF` (VS Code's default on Windows), so the first line ends `^M`: the editor's setting, not hostx's |
+| A file dragged in from Explorer | it landed on the host |
+| A file out | dragging out of the folder is refused (VS Code allows it for local files only); right-click "Download..." works |
+| 160 MB file in | it arrived whole (160 736 306 bytes) |
+| A file over 512 MB | refused with the message "...is larger than 512 MB. Copy it with `hostx cp`...", nothing left on the host |
+| Cancel on a copy | no partial file on the host, but a modal error box "Canceled" (issue 1) |
+| "Hosts: edit the list" | opens `hosts.toml` (made on a yes, removed after); a line un-commented without its table: the tree's "The list has 1 error", the tab's red 1; mended: the hosts back. Does not reach `hosts.d` (issue 3) |
+| "Hosts: connect to..." | a list of what to open; Terminal: the Bitwarden SSH agent prompted once, the shell loaded |
+| VS Code closed and opened again | the folder and `t8.txt` back, with the second line; **three** agent prompts, not one (issue 2) |
+
+Not measured: whether a console window flashed on "Open terminal" (Lee did not say); the seconds of the first listing.
